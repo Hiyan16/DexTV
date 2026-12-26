@@ -531,6 +531,32 @@
   .k u { text-decoration: none; position: absolute; left: 0; top: 0; right: 0; transition: clip-path 1s linear; }
   .ln .k u { transition-duration: .25s; }
   .hnp .lyl .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* v1.24 animated sport badges (drawn here, no downloads): ball hits the stumps; football bounces */
+  .sv { display: block; width: 100%; height: 100%; overflow: visible; }
+  .sv .grass { fill: rgba(255,255,255,.10); }
+  .sv-cr .ball { animation: crBall 2.6s cubic-bezier(.45,0,.55,1) infinite; transform-box: fill-box; }
+  .sv-cr .ballspin { animation: spin .5s linear infinite; transform-origin: center; transform-box: fill-box; }
+  .sv-cr .bail { animation: crBail 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  .sv-cr .bail.b2 { animation-name: crBail2; }
+  .sv-cr .flash { animation: crFlash 2.6s ease-out infinite; transform-origin: 76px 58px; transform-box: view-box; opacity: 0; }
+  @keyframes crBall { 0% { transform: translate(-58px, -34px); opacity: 0; } 8% { opacity: 1; } 40% { transform: translate(-26px, 22px); }
+    62% { transform: translate(0, 2px); } 66%, 100% { transform: translate(6px, 4px); opacity: 0; } }
+  @keyframes crBail { 0%, 60% { transform: none; } 75% { transform: translate(-7px, -16px) rotate(-60deg); } 90%, 100% { transform: translate(-11px, -4px) rotate(-110deg); opacity: 0; } }
+  @keyframes crBail2 { 0%, 60% { transform: none; } 75% { transform: translate(8px, -19px) rotate(70deg); } 90%, 100% { transform: translate(13px, -6px) rotate(120deg); opacity: 0; } }
+  @keyframes crFlash { 0%, 60% { opacity: 0; transform: scale(.3); } 64% { opacity: .9; } 80%, 100% { opacity: 0; transform: scale(1.5); } }
+  .sv-fb .fball { animation: fbBounce 1.1s cubic-bezier(.5,0,.5,1) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .sv-fb .fspin { animation: spin 2.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .sv-fb .shadow { animation: fbShadow 1.1s cubic-bezier(.5,0,.5,1) infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes fbBounce { 0%, 100% { transform: translateY(0) scale(1.08, .9); } 12% { transform: translateY(-4px) scale(.97, 1.04); } 50% { transform: translateY(-38px) scale(1); } 88% { transform: translateY(-4px) scale(.97, 1.04); } }
+  @keyframes fbShadow { 0%, 100% { transform: scale(1); opacity: .45; } 50% { transform: scale(.55); opacity: .18; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .scard .hd { align-items: center; }
+  .scard .hd > span:first-child { display: flex; align-items: center; }
+  .scard .hd .sbadge { width: 4.2vw; height: 4.2vw; flex: 0 0 auto; margin: -.4vw .9vw -.2vw -.2vw; padding: .45vw; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #2f6b3a, #163d22); box-shadow: 0 .4vw 1vw rgba(0,0,0,.25); box-sizing: border-box; }
+  .scard .hd .sbadge.fb { background: radial-gradient(circle at 35% 30%, #3b4a6b, #1b2438); }
+  .hnp .art.sport .sv { width: 72%; height: 72%; }
+  .hnp .art.sport { background: radial-gradient(circle at 35% 30%, #2f6b3a, #163d22) !important; }
   .hnp .art.sport { display: flex; align-items: center; justify-content: center; font-size: 6.5vw; background: var(--mchip); }
   .hnp .art.wide { width: 24vw; height: 13.5vw; display: flex; align-items: center; justify-content: center; font-size: 3vw; color: var(--msub); }
   .hnp .msc { font-size: 3.4vw; font-weight: 700; letter-spacing: -.02em; line-height: 1.08; margin-top: .5vw; }
@@ -677,6 +703,8 @@
     { k: "bGst", g: "Panels", t: "Gold & silver: add 3% GST", o: [[false, "No (like MCX)"], [true, "Yes (like jewellers)"]] },
     { k: "scores", g: "Scores", t: "Score board", o: [["medium", "Medium"], ["large", "Large"], ["small", "Small"], ["off", "Off"]] },
     { k: "scCricket", g: "Scores", t: "Cricket: international matches", o: [[true, "On"], [false, "Off"]] },
+    { k: "crTeams", g: "Scores", t: "Cricket teams", o: [["india", "India only"], ["all", "All teams"]] },
+    { k: "fbShow", g: "Scores", t: "Football widget", o: [[true, "Show"], [false, "Hide"]] },
     { k: "scEpl", g: "Scores", t: "Football: Premier League", o: [[true, "On"], [false, "Off"]] },
     { k: "scLaliga", g: "Scores", t: "Football: La Liga", o: [[true, "On"], [false, "Off"]] },
     { k: "scUcl", g: "Scores", t: "Football: Champions League", o: [[true, "On"], [false, "Off"]] },
@@ -764,7 +792,7 @@
     if ((d.k === "bDuty" || d.k === "bGst") && lastQ) { renderQuotes(lastQ); renderStrip(); }
     if (d.k === "city") { save("lastWxAt", 0); refreshWeather(); }
     if (d.k === "phone" && NATIVE && TV.setPhonePage) TV.setPhonePage(!!PREFS.phone);
-    if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout)$/.test(d.k)) pushAlertConfig();
+    if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout|crTeams|fbShow)$/.test(d.k)) { pushAlertConfig(); scoreFilterChanged(); }
     if (d.k === "mwall" && PREFS.mwall === "custom" && !wallUrl) toast("Upload a photo on the phone page first: " + serverUrl() + "/wallpaper");
     drawSettings();
   }
@@ -1303,6 +1331,12 @@
       var f = favApps[pos.mfav]; if (!f) return;
       menuFor = { sec: "mfav", label: f.label, app: f };
       menuItems = [{ id: "move", t: "Move" }, { id: "fav", t: "Remove from favourites" }, { id: "cancel", t: "Cancel" }];
+    } else if (sec === "mside" && sideList[pos.mside]) {
+      var sp = sideList[pos.mside].t;
+      menuFor = { sec: "mside", label: sp === "cricket" ? "Cricket widget" : "Football widget" };
+      menuItems = sp === "cricket"
+        ? [{ id: "crIndia", t: (PREFS.crTeams === "india" ? "✓ " : "") + "India matches only" }, { id: "crAll", t: (PREFS.crTeams !== "india" ? "✓ " : "") + "All teams" }, { id: "fbToggle", t: PREFS.fbShow ? "Hide football" : "Show football" }, { id: "cancel", t: "Cancel" }]
+        : [{ id: "fbToggle", t: "Hide football" }, { id: "crToggle", t: PREFS.crTeams === "india" ? "Cricket: show all teams" : "Cricket: India only" }, { id: "cancel", t: "Cancel" }];
     } else if (sec === "mstrip") {
       menuFor = { sec: "mstrip", label: "Info strip" };
       menuItems = [{ id: "hidestrip", t: "Hide the info strip" }, { id: "cancel", t: "Cancel" }];
@@ -1323,6 +1357,16 @@
   }
   function menuChoose() {
     var id = menuItems[menuSel].id; overlay(""); mode = "nav";
+    if (menuFor.sec === "mside") {
+      if (id === "crIndia" || id === "crAll" || id === "crToggle") PREFS.crTeams = id === "crIndia" || (id === "crToggle" && PREFS.crTeams !== "india") ? "india" : "all";
+      if (id === "fbToggle") PREFS.fbShow = !PREFS.fbShow;
+      if (id !== "cancel") {
+        save("prefs", PREFS); pushAlertConfig(); scoreFilterChanged();
+        toast(id === "fbToggle" ? (PREFS.fbShow ? "Football widget on." : "Football hidden. Turn it back on in TV Home settings › Scores.")
+          : PREFS.crTeams === "india" ? "Cricket: India matches only." + (scoreList("cricket").length ? "" : " No India match right now, so the card is hidden.") : "Cricket: all international teams.");
+      }
+      paintMini(); return;
+    }
     if (menuFor.sec === "inputs") { var inp = menuItems[menuSel].inp; if (inp && NATIVE) TV.openTvInput(inp.id); paint(); return; }
     if (menuFor.sec === "all" || menuFor.sec === "mfav" || menuFor.sec === "mstrip") {
       var ma = menuFor.app;
@@ -2103,7 +2147,7 @@
   function scoreOpts() {
     var soccer = [];
     if (PREFS.scEpl) soccer.push("eng.1"); if (PREFS.scLaliga) soccer.push("esp.1"); if (PREFS.scUcl) soccer.push("uefa.champions");
-    return { intl: !!PREFS.scCricket, soccer: soccer };
+    return { intl: !!PREFS.scCricket, soccer: PREFS.fbShow ? soccer : [] };
   }
   function scoresOn() { return isMini() && PREFS.scores !== "off"; }
   var TAG_RANK = { india: 0, intl: 1, "uefa.champions": 2, "eng.1": 3, "esp.1": 4 };
@@ -2114,6 +2158,9 @@
     var now = Date.now(), live = [], pre = [], post = [];
     scores.matches.forEach(function (m) {
       if (m.sport !== sport) return;
+      // v1.24: India-only cricket and a football on/off switch keep minor matches out of the widgets and the hero.
+      if (sport === "cricket" && (PREFS.crTeams === "india" || !PREFS.scCricket) && m.tag !== "india") return;
+      if (sport === "soccer" && !PREFS.fbShow) return;
       var t = Date.parse(m.date) || 0;
       if (m.state === "in") live.push(m);
       else if (m.state === "pre" && t - now < 18 * 3600000 && t - now > -6 * 3600000) pre.push(m);
@@ -2215,6 +2262,22 @@
     var mini = $("mini");
     ["small", "medium", "large"].forEach(function (x) { mini.classList.toggle("sc-" + x, PREFS.scores === x); });
   }
+  // v1.24: animated sport badges, drawn as SVG so they're crisp at any size and work offline.
+  function sportArt(sport) {
+    if (sport === "cricket") return '<svg class="sv sv-cr" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<ellipse class="grass" cx="50" cy="90" rx="44" ry="6"/>' +
+      '<g fill="#f3e2b8"><rect x="66" y="40" width="4" height="50" rx="1.5"/><rect x="74" y="40" width="4" height="50" rx="1.5"/><rect x="82" y="40" width="4" height="50" rx="1.5"/></g>' +
+      '<rect class="bail" x="66" y="36.5" width="11" height="3" rx="1.5" fill="#f3e2b8"/><rect class="bail b2" x="76" y="36.5" width="11" height="3" rx="1.5" fill="#f3e2b8"/>' +
+      '<circle class="flash" cx="76" cy="58" r="14" fill="none" stroke="#ffd54a" stroke-width="2.5"/>' +
+      '<g class="ball"><g class="ballspin"><circle cx="64" cy="56" r="8" fill="#d32f2f"/><path d="M58.5 50.5 Q64 56 69.5 61.5" stroke="#fff" stroke-width="1.3" fill="none" stroke-dasharray="1.6 1.4"/>' +
+      '<circle cx="61.5" cy="53" r="2" fill="rgba(255,255,255,.35)"/></g></g></svg>';
+    return '<svg class="sv sv-fb" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<ellipse class="shadow" cx="50" cy="90" rx="17" ry="4" fill="rgba(0,0,0,.6)"/>' +
+      '<g class="fball"><g class="fspin"><circle cx="50" cy="68" r="19" fill="#f7f7f7" stroke="#222" stroke-width="1.6"/>' +
+      '<path d="M50 60.5l7.1 5.2-2.7 8.4h-8.8l-2.7-8.4z" fill="#222"/>' +
+      '<path d="M50 49v11.5M57.1 65.7l10.9-3.5M54.4 74.1l6.7 9.3M45.6 74.1l-6.7 9.3M42.9 65.7L32 62.2" stroke="#222" stroke-width="1.6"/>' +
+      '<path d="M44 49.9l6-.9 6 .9-1.8 3.5h-8.4zM68 62.2l1 6-2.2 5.6-3.2-2.6 1.5-7.7zM32 62.2l-1 6 2.2 5.6 3.2-2.6-1.5-7.7zM61.1 83.4l-5.3 2.9h-11.6l-5.3-2.9 2.8-2.6h16.6z" fill="#222"/></g></g></svg>';
+  }
   function teamRow(t, cls) {
     return '<div class="tm' + (cls ? " " + cls : "") + '">' + (t.logo ? '<img src="' + esc(t.logo) + '">' : "") + "<span>" + esc(t.n) + '</span><span class="sc">' + esc(t.score || "") + "</span></div>";
   }
@@ -2223,8 +2286,8 @@
     if (!m) { el.innerHTML = ""; return; }
     var d = scoreDetail[m.id], t = m.teams || [], h = [];
     var head = esc(m.leagueName || "") + (m.state === "in" ? " · Live" : m.state === "pre" ? " · " + esc(kickoff(m)) : " · " + esc(m.sport === "soccer" ? m.status : "Result"));
-    var hint = (list.length > 1 ? "◀ more matches · ▶ widgets · " : "") + (hasBrowser() && m.link ? "OK opens full scorecard in browser" : "");
-    h.push('<div class="hd"><span>' + head + "</span><span>" + hint + "</span></div>");
+    var hint = (list.length > 1 ? "◀ more matches · " : "") + "Hold OK on the card for options";
+    h.push('<div class="hd"><span><span class="sbadge' + (m.sport === "soccer" ? " fb" : "") + '">' + sportArt(m.sport) + "</span>" + head + "</span><span>" + hint + "</span></div>");
     if (m.sport === "soccer") {
       var dt = d && d.teams && d.teams.length === 2 ? d.teams : t;
       var a = t[0] || {}, b = t[1] || {};
@@ -2342,7 +2405,7 @@
     var ctlHtml = '<div class="ctl">' + ctl.map(btn).join("") + "</div>";
     if (kind === "match") {
       var hm = heroMatch(), L = matchLines(hm.sport, hm.m);
-      setHtml(el, '<div class="hnp match"><div class="aw"><div class="art sport">' + (hm.sport === "cricket" ? "🏏" : "⚽") + '</div></div><div class="meta"><div class="src">' + L.tag +
+      setHtml(el, '<div class="hnp match"><div class="aw"><div class="art sport">' + sportArt(hm.sport) + '</div></div><div class="meta"><div class="src">' + L.tag +
         '</div><div class="msc">' + L.main + '</div><div class="art2">' + L.sub + "</div>" + ctlHtml + "</div></div>");
       return;
     }
@@ -2386,6 +2449,12 @@
     npPress();
   }
   // Right column: one card per sport with a match today, then the weather.
+  function scoreFilterChanged() {
+    if (scoreOpen && !scoreList(openSport).length) setScore(false);
+    scoreSel = 0; renderSide(); renderMiniNp();
+    if (sec === "mside" && !sideList.length) sec = miniNpKind() ? "mnp" : "mfav";
+    if (PREFS.fbShow && typeof refreshScores === "function") refreshScores();
+  }
   function sideItems() {
     var out = [];
     if (scoresOn()) SPORTS.forEach(function (sp) { var l = scoreList(sp); if (l.length) out.push({ t: sp, m: l[0], n: l.length }); });
@@ -2593,7 +2662,7 @@
   // Hands the alert settings to the background watcher that draws banners over other apps.
   function pushAlertConfig() {
     if (!NATIVE || !TV.setAlertConfig) return;
-    TV.setAlertConfig(JSON.stringify({ mode: scoresOn() ? PREFS.alerts : "off", overlay: !!PREFS.alertsOver, opts: scoreOpts() }));
+    TV.setAlertConfig(JSON.stringify({ mode: scoresOn() ? (PREFS.alerts === "all" && PREFS.crTeams === "india" ? "india" : PREFS.alerts) : "off", overlay: !!PREFS.alertsOver, opts: scoreOpts() }));
   }
   function showAlert(a, b) {
     var el = $("alert"); if (!el) return;
