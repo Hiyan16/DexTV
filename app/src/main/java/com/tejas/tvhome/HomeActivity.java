@@ -1121,9 +1121,9 @@ public class HomeActivity extends Activity {
 
         /** Movie and show search inside TV Home: answers window.onTitles. */
         @JavascriptInterface
-        public void searchTitles(final String q) {
+        public void searchTitles(final String q, final boolean keepAll) {
             String v = clip(q, 120).trim();
-            if (v.length() >= 2) TitleSearch.search(a, v);
+            if (v.length() >= 2) TitleSearch.search(a, v, keepAll);
         }
 
         /** Opens offer o of title t from the last search (the page never passes a link). */
@@ -1145,6 +1145,27 @@ public class HomeActivity extends Activity {
         @JavascriptInterface
         public void searchYouTube(final String q) {
             a.ui.post(() -> a.voice.searchYouTube(clip(q, 200)));
+        }
+
+        /** Returns false if SmartTube isn't installed; the page then falls back to YouTube. */
+        @JavascriptInterface
+        public boolean searchSmartTube(final String q) {
+            final boolean[] ok = {false};
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            a.ui.post(() -> { ok[0] = a.voice.searchSmartTube(clip(q, 200)); done.countDown(); });
+            try { done.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+            return ok[0];
+        }
+
+        /** Opens title t of the last search in Nuvio, by its IMDb or TMDB id. */
+        @JavascriptInterface
+        public boolean openInNuvio(final int t) {
+            if (t < 0 || t > 50) return false;
+            final boolean[] ok = {false};
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            a.ui.post(() -> { ok[0] = TitleSearch.openNuvio(a, t); done.countDown(); });
+            try { done.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+            return ok[0];
         }
 
         @JavascriptInterface

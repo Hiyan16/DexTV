@@ -20,6 +20,7 @@ The UI is `app/src/main/assets/index.html`. Open it in a desktop browser to prev
 - Each result shows its poster and year, and which app streams it: Netflix, Prime Video, JioHotstar, Zee5, SonyLIV and more.
 - Press OK to open the title directly in that app.
 - App search and per-app search for Netflix and YouTube.
+- Optional: open movies and shows in **Nuvio** (by IMDb/TMDB id), and send YouTube searches to **SmartTube**, under TV Home settings › Search.
 
 **Live info**
 - Cricket from ESPN: India matches only, or all international teams. When India isn't playing, the card hides.

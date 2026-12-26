@@ -29,7 +29,7 @@ final class TitleSearch {
     private static final String IMG = "https://images.justwatch.com";
     private static final String QUERY =
             "query S($f:TitleFilter!,$c:Country!,$l:Language!){popularTitles(country:$c,filter:$f,first:8,sortBy:POPULAR){edges{node{"
-            + "objectType content(country:$c,language:$l){title originalReleaseYear posterUrl(profile:S166,format:JPG)} "
+            + "objectType content(country:$c,language:$l){externalIds{imdbId tmdbId} title originalReleaseYear posterUrl(profile:S166,format:JPG)} "
             + "offers(country:$c,platform:WEB,filter:{bestOnly:true}){monetizationType standardWebURL "
             + "atv:deeplinkURL(platform:ANDROID_TV) package{clearName technicalName}}}}}}";
 
@@ -40,14 +40,17 @@ final class TitleSearch {
     private TitleSearch() {}
 
     /** Runs off the UI thread; answers window.onTitles({q, items|error}). */
-    static void search(final HomeActivity a, final String q) {
+    /** Nuvio (NuvioTV) package names. It opens titles from nuvio://imdb/{movie|series}/tt… or nuvio://tmdb/{movie|tv}/id. */
+    static final String[] NUVIO = {"com.nuvio.tv", "com.nuvio.app"};
+
+    static void search(final HomeActivity a, final String q, final boolean keepAll) {
         final int mine;
         synchronized (LOCK) { mine = ++seq; }
         HomeActivity.pool.execute(() -> {
             JSONObject out = new JSONObject();
             try {
                 out.put("q", q);
-                JSONArray items = fetch(q);
+                JSONArray items = fetch(q, keepAll);
                 synchronized (LOCK) {
                     if (mine != seq) return; // a newer search has started
                     last = items;
@@ -61,7 +64,7 @@ final class TitleSearch {
         });
     }
 
-    private static JSONArray fetch(String q) throws Exception {
+    private static JSONArray fetch(String q, boolean keepAll) throws Exception {
         JSONObject vars = new JSONObject()
                 .put("f", new JSONObject().put("searchQuery", q))
                 .put("c", "IN").put("l", "en");
@@ -88,11 +91,11 @@ final class TitleSearch {
         } finally {
             c.disconnect();
         }
-        return parse(new JSONObject(sb.toString()));
+        return parse(new JSONObject(sb.toString()), keepAll);
     }
 
     /** Keeps titles that can be watched somewhere, one offer per app, subscriptions and free first. */
-    static JSONArray parse(JSONObject root) throws Exception {
+    static JSONArray parse(JSONObject root, boolean keepAll) throws Exception {
         JSONArray edges = root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
         JSONArray items = new JSONArray();
         for (int i = 0; i < edges.length(); i++) {
@@ -133,14 +136,21 @@ final class TitleSearch {
                 }
                 if (!dup) best.put(p);
             }
-            if (best.length() == 0) continue;
+            JSONObject ext = ct.optJSONObject("externalIds");
+            String imdb = ext == null || ext.isNull("imdbId") ? "" : ext.optString("imdbId");
+            String tmdb = ext == null || ext.isNull("tmdbId") ? "" : ext.optString("tmdbId");
+            if (!imdb.matches("tt\\d{3,12}")) imdb = "";
+            if (!tmdb.matches("\\d{1,10}")) tmdb = "";
+            // With Nuvio, a title that no Indian app streams is still worth showing.
+            if (best.length() == 0 && !(keepAll && (!imdb.isEmpty() || !tmdb.isEmpty()))) continue;
             String poster = ct.isNull("posterUrl") ? "" : ct.optString("posterUrl");
             items.put(new JSONObject()
                     .put("title", ct.optString("title"))
                     .put("year", ct.optInt("originalReleaseYear", 0))
                     .put("type", "SHOW".equals(n.optString("objectType")) ? "Show" : "Movie")
                     .put("poster", poster.startsWith("/poster/") ? IMG + poster : "")
-                    .put("offers", best));
+                    .put("offers", best)
+                    .put("imdb", imdb).put("tmdb", tmdb));
         }
         return items;
     }
@@ -188,6 +198,28 @@ final class TitleSearch {
         }
         Diag.log("titles", "couldn't open " + name);
         return false;
+    }
+
+    static boolean openNuvio(HomeActivity a, int t) {
+        String imdb, tmdb, type, title;
+        synchronized (LOCK) {
+            JSONObject it = last.optJSONObject(t);
+            if (it == null) return false;
+            imdb = it.optString("imdb"); tmdb = it.optString("tmdb"); type = it.optString("type"); title = it.optString("title");
+        }
+        String pkg = Voice.installed(a.getPackageManager(), NUVIO);
+        if (pkg == null || (imdb.isEmpty() && tmdb.isEmpty())) return false;
+        boolean show = "Show".equals(type);
+        String uri = !imdb.isEmpty() ? "nuvio://imdb/" + (show ? "series" : "movie") + "/" + imdb
+                : "nuvio://tmdb/" + (show ? "tv" : "movie") + "/" + tmdb;
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Diag.log("titles", "opened " + title + " in Nuvio");
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Diag.log("titles", "Nuvio refused the link: " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /** A view intent built from JustWatch's link, with nothing in it that could reach a private component. */

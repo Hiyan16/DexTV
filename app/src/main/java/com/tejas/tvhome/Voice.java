@@ -45,6 +45,8 @@ final class Voice {
                     || assistIntent().resolveActivity(pm) != null);
             o.put("youtube", youtubeIntent("x").resolveActivity(pm) != null);
             o.put("netflix", netflixIntent("x").resolveActivity(pm) != null);
+            o.put("smarttube", installed(pm, SMARTTUBE) != null);
+            o.put("nuvio", installed(pm, TitleSearch.NUVIO) != null);
         } catch (Exception ignored) { }
         return o.toString();
     }
@@ -245,6 +247,32 @@ final class Voice {
         HomeRedirectService.searchVisitUntil = 0;
         Diag.log("search", "no Google voice screen found");
         return false;
+    }
+
+    /** SmartTube's package names: current stable/beta builds, then the older liskovsoft ones. */
+    static final String[] SMARTTUBE = {"org.smarttube.stable", "org.smarttube.beta", "app.smarttube", "app.smarttube.fdroid",
+            "com.liskovsoft.smarttubetv", "com.liskovsoft.smarttubetv.beta"};
+
+    static String installed(PackageManager pm, String[] pkgs) {
+        for (String p : pkgs) {
+            try { pm.getPackageInfo(p, 0); return p; } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    /** SmartTube reads YouTube search links (results?search_query=). */
+    boolean searchSmartTube(String q) {
+        String pkg = installed(a.getPackageManager(), SMARTTUBE);
+        if (pkg == null) return false;
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
+                    .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Diag.log("search", "SmartTube search");
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Diag.log("search", "SmartTube refused the search: " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     boolean searchYouTube(String q) {

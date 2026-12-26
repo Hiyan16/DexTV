@@ -701,6 +701,8 @@
     { k: "watch", g: "Panels", t: "Watchlist row", o: [[true, "Show"], [false, "Hide"]] },
     { k: "bDuty", g: "Panels", t: "Gold & silver: India import duty", o: [[15, "15% (since May 2026)"], [6, "6%"], [0, "None (world price)"]] },
     { k: "bGst", g: "Panels", t: "Gold & silver: add 3% GST", o: [[false, "No (like MCX)"], [true, "Yes (like jewellers)"]] },
+    { k: "openWith", g: "Search", t: "Open movies and shows in", o: [["app", "Streaming app"], ["nuvio", "Nuvio"]] },
+    { k: "ytApp", g: "Search", t: "YouTube search opens in", o: [["youtube", "YouTube"], ["smarttube", "SmartTube"]] },
     { k: "scores", g: "Scores", t: "Score board", o: [["medium", "Medium"], ["large", "Large"], ["small", "Small"], ["off", "Off"]] },
     { k: "scCricket", g: "Scores", t: "Cricket: international matches", o: [[true, "On"], [false, "Off"]] },
     { k: "crTeams", g: "Scores", t: "Cricket teams", o: [["india", "India only"], ["all", "All teams"]] },
@@ -790,6 +792,8 @@
     PREFS[d.k] = d.o[i][0]; save("prefs", PREFS);
     applyPrefs(); if (d.k === "cols") buildApps();
     if ((d.k === "bDuty" || d.k === "bGst") && lastQ) { renderQuotes(lastQ); renderStrip(); }
+    if ((d.k === "openWith" && PREFS.openWith === "nuvio" && !searchCaps().nuvio) || (d.k === "ytApp" && PREFS.ytApp === "smarttube" && !searchCaps().smarttube))
+      toast((d.k === "openWith" ? "Nuvio" : "SmartTube") + " isn't installed, so TV Home keeps using " + (d.k === "openWith" ? "the streaming apps." : "YouTube."));
     if (d.k === "city") { save("lastWxAt", 0); refreshWeather(); }
     if (d.k === "phone" && NATIVE && TV.setPhonePage) TV.setPhonePage(!!PREFS.phone);
     if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout|crTeams|fbShow)$/.test(d.k)) { pushAlertConfig(); scoreFilterChanged(); }
@@ -2002,7 +2006,7 @@
   var srch = { q: "", sel: 0, items: [], caps: null, voice: "" };
   function searchCaps() {
     if (srch.caps) return srch.caps;
-    try { srch.caps = NATIVE ? JSON.parse(TV.searchCapabilities()) : { voice: true, global: true, youtube: true }; } catch (e) { srch.caps = { voice: true, global: true, youtube: false }; }
+    try { srch.caps = NATIVE ? JSON.parse(TV.searchCapabilities()) : { voice: true, global: true, youtube: true, nuvio: true, smarttube: true }; } catch (e) { srch.caps = { voice: true, global: true, youtube: false }; }
     return srch.caps;
   }
   function openSearch() {
@@ -2024,7 +2028,7 @@
     if (q === srch.tq) return;
     srch.tstate = "loading";
     titleTimer = setTimeout(function () {
-      if (NATIVE && TV.searchTitles) TV.searchTitles(q);
+      if (NATIVE && TV.searchTitles) TV.searchTitles(q, useNuvio());
       else setTimeout(function () { window.onTitles(JSON.stringify({ q: q, items: MOCK_TITLES })); }, 300);
     }, 450);
   }
@@ -2040,6 +2044,8 @@
     else { srch.titles = r.items || []; srch.tstate = srch.titles.length ? "" : "No movies or shows called “" + r.q + "” are streaming in India."; }
     drawResults();
   };
+  function useNuvio() { return PREFS.openWith === "nuvio" && !!(srch.caps && srch.caps.nuvio); }
+  function useSmartTube() { return PREFS.ytApp === "smarttube" && !!(srch.caps && srch.caps.smarttube); }
   function offerText(o) { return o.name.replace(/^Amazon Prime Video$/, "Prime Video") + (o.kind ? " (" + o.kind + ")" : ""); }
   function searchMatches(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
@@ -2060,7 +2066,10 @@
     if (exactApp) items.push({ t: "app", a: appHits.shift() });
     srch.titles.forEach(function (x, i) {
       items.push({ t: "title", ti: i, x: x });
-      if (srch.open === i) x.offers.forEach(function (o, j) { items.push({ t: "offer", ti: i, oi: j, o: o }); });
+      if (srch.open === i) {
+        x.offers.forEach(function (o, j) { items.push({ t: "offer", ti: i, oi: j, o: o }); });
+        if (srch.caps.nuvio && (x.imdb || x.tmdb)) items.push({ t: "nuvio", ti: i });
+      }
     });
     appHits.forEach(function (a) { items.push({ t: "app", a: a }); });
     if (q && srch.caps.netflix) items.push({ t: "nf" });
@@ -2072,12 +2081,14 @@
       if (it.t === "app") h.push(a0 + '<div class="ic">' + (PREFS.micons !== "mono" && it.a.icon ? '<img class="grey" style="filter:none" src="' + it.a.icon + '">' : glyphKey(it.a) ? GLYPH[glyphKey(it.a)] : it.a.mono ? '<img class="' + (it.a.monoKind === "mono" ? "" : "grey") + '" src="' + it.a.mono + '">' : esc(it.a.label.charAt(0))) + "</div>" + esc(it.a.label) + "<small>Open app</small></div>");
       else if (it.t === "title") {
         var x = it.x, many = x.offers.length > 1;
+        if (useNuvio()) { h.push(a0 + '<div class="pst">' + (x.poster ? '<img src="' + esc(x.poster) + '" loading="lazy" onerror="this.remove()">' : esc(x.title.charAt(0))) + '</div><div class="tt"><b>' + esc(x.title) + "</b><span>" + esc(x.type + (x.year ? " · " + x.year : "")) + "</span></div><small>Open in Nuvio" + (x.offers.length ? " · also on " + esc(offerText(x.offers[0])) : "") + "</small></div>"); return; }
         h.push(a0 + '<div class="pst">' + (x.poster ? '<img src="' + esc(x.poster) + '" loading="lazy" onerror="this.remove()">' : esc(x.title.charAt(0))) + '</div><div class="tt"><b>' + esc(x.title) + "</b><span>" + esc(x.type + (x.year ? " · " + x.year : "")) + "</span></div><small>" +
           esc(many ? (srch.open === it.ti ? "Choose an app ▾" : offerText(x.offers[0]) + " +" + (x.offers.length - 1) + " more") : "Watch on " + offerText(x.offers[0])) + "</small></div>");
       }
       else if (it.t === "offer") h.push(a0 + "Watch on " + esc(offerText(it.o)) + "<small>" + esc(it.o.pkg && !installed(it.o.pkg) ? "App not installed" : "Open") + "</small></div>");
+      else if (it.t === "nuvio") h.push(a0 + "Open in Nuvio<small>Nuvio</small></div>");
       else if (it.t === "nf") h.push(a0 + '<div class="ic">' + (GLYPH.netflix || "N") + "</div>Search Netflix for “" + esc(q) + "”<small>Netflix</small></div>");
-      else if (it.t === "yt") h.push(a0 + '<div class="ic">' + GLYPH.youtube + "</div>Search YouTube for “" + esc(q) + "”<small>YouTube</small></div>");
+      else if (it.t === "yt") h.push(a0 + '<div class="ic">' + GLYPH.youtube + "</div>Search " + (useSmartTube() ? "SmartTube" : "YouTube") + " for “" + esc(q) + "”<small>" + (useSmartTube() ? "SmartTube" : "YouTube") + "</small></div>");
     });
     $("sres").innerHTML = h.join("");
     paintSearch();
@@ -2101,6 +2112,11 @@
     else if (k === "D") srch.sel = Math.min(srch.items.length - 1, srch.sel + 1);
     paintSearch();
   }
+  function openNuvio(ti) {
+    var ok = NATIVE && TV.openInNuvio ? TV.openInNuvio(ti) : (toast("Opening " + srch.titles[ti].title + " in Nuvio"), true);
+    if (ok) closeSheet();
+    return ok;
+  }
   function openOffer(ti, oi) {
     var x = srch.titles[ti], o = x && x.offers[oi]; if (!o) return;
     var ok = NATIVE && TV.openTitle ? TV.openTitle(ti, oi) : (toast("Opening " + x.title + " on " + offerText(o)), true);
@@ -2123,13 +2139,19 @@
     }
     if (it.t === "app") { closeSheet(); launchApp(it.a); return; }
     if (it.t === "title") {
-      if (it.x.offers.length === 1) { openOffer(it.ti, 0); return; }
+      if (useNuvio() && (it.x.imdb || it.x.tmdb)) { if (openNuvio(it.ti)) return; }
+      if (it.x.offers.length === 1 && !srch.caps.nuvio) { openOffer(it.ti, 0); return; }
+      if (!it.x.offers.length) { toast("No streaming app in India has " + it.x.title + "."); return; }
       srch.open = srch.open === it.ti ? -1 : it.ti; drawResults();
       if (srch.open >= 0) { srch.sel++; paintSearch(); }
       return;
     }
     if (it.t === "offer") { openOffer(it.ti, it.oi); return; }
-    if (it.t === "yt") { closeSheet(); if (NATIVE) TV.searchYouTube(q); else toast("YouTube search: " + q); return; }
+    if (it.t === "nuvio") { if (!openNuvio(it.ti)) toast("Couldn't open Nuvio."); return; }
+    if (it.t === "yt") {
+      if (useSmartTube() && NATIVE && TV.searchSmartTube && TV.searchSmartTube(q)) { closeSheet(); return; }
+      closeSheet(); if (NATIVE) TV.searchYouTube(q); else toast("YouTube search: " + q); return;
+    }
     if (it.t === "nf") { closeSheet(); if (NATIVE && TV.searchNetflix) TV.searchNetflix(q); else toast("Netflix search: " + q); }
   }
   window.onVoice = function (json) {
