@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="redirect_description">Makes the remote\'s Home button open TV Home. It only watches the Home key and which app is on screen; it reads no screen content and sends nothing anywhere.</string>
+</resources>

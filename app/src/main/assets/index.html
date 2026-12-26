@@ -1,0 +1,2697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Home</title>
+<style>
+  :root {
+    --bg: #07080c;
+    --card: rgba(255,255,255,0.065);
+    --card-brd: rgba(255,255,255,0.10);
+    --txt: #f5f5f7;
+    --sub: rgba(235,235,245,0.62);
+    --dim: rgba(235,235,245,0.40);
+    --up: #30d158;
+    --down: #ff453a;
+    --spot: #1ed760;
+    --r: .8vw;
+    --accent: #f5f5f7;
+    --zoom: 1.13;
+    /* Glass: translucent fill over a background that is already soft, so it reads as frosted
+       without a live blur. "Live blur" in settings adds backdrop-filter for fast TVs. */
+    --glass-top: rgba(255,255,255,.13);
+    --glass-bot: rgba(255,255,255,.035);
+    --glass-brd: rgba(255,255,255,.15);
+    --glass-hl: rgba(255,255,255,.30);
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --spring: cubic-bezier(.34,1.36,.64,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--txt);
+    font-family: -apple-system, "SF Pro Display", "Google Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; cursor: none; }
+
+  .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .ambient::before, .ambient::after { content: ""; position: absolute; border-radius: 50%; opacity: .5; }
+  .ambient::before { width: 70vw; height: 70vw; left: -18vw; top: -34vw; background: radial-gradient(circle, #1d3b8f 0%, rgba(29,59,143,0) 65%); }
+  .ambient::after { width: 60vw; height: 60vw; right: -20vw; top: 4vw; background: radial-gradient(circle, #5b1f6e 0%, rgba(91,31,110,0) 65%); }
+
+  .wrap { position: relative; z-index: 2; height: 100%; padding: 2vw 4.2vw 0; display: flex; flex-direction: column; }
+
+  /* Header */
+  header { display: flex; align-items: flex-end; justify-content: space-between; }
+  .greet { font-size: 1.1vw; color: var(--sub); }
+  .greet b { color: var(--txt); font-weight: 600; }
+  .clock { text-align: right; display: flex; align-items: baseline; gap: .9vw; }
+  .clock .d { font-size: .85vw; color: var(--sub); }
+  .clock .t { font-size: 2.1vw; font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+
+  /* Top band: Markets | separator | Weather · Now Playing */
+  .band { display: grid; grid-template-columns: 54fr 1px 19fr 26fr; column-gap: 1.3vw; margin-top: 1.1vw; height: 7vw; }
+  .panel { background: linear-gradient(165deg, var(--glass-top), var(--glass-bot)); border: 1px solid var(--glass-brd); border-radius: calc(var(--r) * 1.4);
+    position: relative; overflow: hidden; box-shadow: inset 0 1px 0 var(--glass-hl), 0 1vw 2.4vw rgba(0,0,0,.28); }
+  .sep { width: 1px; height: 100%; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.38) 50%, rgba(255,255,255,0) 100%); }
+
+  .mk { display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr 1fr; }
+  .chip { padding: .65vw .85vw .5vw; position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .chip + .chip::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: rgba(255,255,255,.08); }
+  .chip .n { font-size: .6vw; color: var(--sub); white-space: nowrap; }
+  .chip .n i { font-style: normal; color: var(--dim); letter-spacing: 0; text-transform: none; margin-left: .25vw; }
+  .chip .p { font-size: 1.18vw; font-weight: 600; margin-top: .2vw; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip .c { font-size: .66vw; margin-top: .1vw; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip svg { display: block; width: 100%; height: 1.25vw; margin-top: auto; }
+  .chip.err .p { color: var(--dim); font-size: .85vw; }
+  .mkt-meta { position: absolute; right: .7vw; top: .55vw; font-size: .55vw; color: var(--dim); }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--sub); }
+  .foot { font-size: .55vw; color: var(--dim); margin-top: .45vw; }
+
+  /* Weather */
+  .wx { display: flex; align-items: center; gap: .8vw; padding: .6vw .9vw; }
+  .wx svg.icon { width: 3vw; height: 3vw; flex: none; }
+  .wx .temp { font-size: 2.2vw; font-weight: 300; line-height: 1; letter-spacing: -.02em; }
+  .wx .temp sup { font-size: 1vw; vertical-align: top; margin-left: .05vw; }
+  .wx .info { min-width: 0; flex: 1; }
+  .wx .cond { font-size: .8vw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wx .line { font-size: .62vw; color: var(--sub); margin-top: .18vw; white-space: nowrap; }
+  .wx .place { position: absolute; left: .9vw; top: .45vw; font-size: .52vw; color: var(--dim); }
+  .aqi { display: inline-block; white-space: nowrap; font-size: .56vw; font-weight: 600; padding: .08vw .42vw; border-radius: 1vw; margin-top: .3vw; color: #111; }
+
+  /* Now Playing */
+  .np { display: flex; align-items: center; gap: .9vw; padding: .65vw .9vw; transition: transform .32s var(--spring); }
+  .np.focus { box-shadow: inset 0 1px 0 var(--glass-hl), 0 0 0 .2vw rgba(255,255,255,.9), 0 1vw 2vw rgba(0,0,0,.5); transform: scale(1.03); }
+  .np .b { transition: transform .2s var(--spring), background .2s; }
+  .np.focus .b.sel { transform: scale(1.12); }
+  .np .art { width: 5.4vw; height: 5.4vw; border-radius: .5vw; flex: none; background: linear-gradient(135deg,#1f3b2a,#0f1a13);
+    background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; }
+  .np .art svg { width: 45%; height: 45%; opacity: .9; }
+  .np .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+  .np .src { font-size: .55vw; color: var(--spot); font-weight: 600; }
+  .np .ttl { font-size: .9vw; font-weight: 600; margin-top: .12vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .art2 { font-size: .7vw; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .bar { height: .18vw; background: rgba(255,255,255,.15); border-radius: .2vw; margin-top: .45vw; overflow: hidden; }
+  .np .bar i { display: block; height: 100%; width: 0; background: var(--spot); }
+  .np .ctl { display: flex; gap: .45vw; margin-top: .4vw; }
+  .np .b { width: 1.7vw; height: 1.7vw; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.1); }
+  .np .b svg { width: 48%; height: 48%; fill: var(--txt); }
+  .np .b.wide { width: auto; padding: 0 .8vw; border-radius: 1vw; font-size: .66vw; font-weight: 600; }
+  .np.focus .b.sel { background: #f5f5f7; }
+  .np.focus .b.sel svg { fill: #111; }
+  .np.focus .b.sel.wide { color: #111; }
+  .np .hint { font-size: .55vw; color: var(--dim); margin-top: .3vw; }
+
+  /* Lower: apps + watchlist, scrolls vertically */
+  .lower { position: relative; flex: 1; overflow: hidden; margin: .8vw -2vw 0; padding: 0 2vw; }
+  .scroll { transition: transform .26s ease; padding-bottom: 3vw; }
+  .lower.scrolled { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 2.4vw); mask-image: linear-gradient(180deg, transparent 0, #000 2.4vw); }
+  .h { display: flex; align-items: baseline; gap: 1vw; font-size: 1.05vw; font-weight: 600; margin: .9vw 0 .8vw; }
+  .h span { font-size: .68vw; font-weight: 400; color: var(--dim); }
+  .h span b { color: var(--sub); font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 1.3vw; row-gap: 2.3vw; }
+  .tile { position: relative; outline: none; }
+  .tile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 16 / 9; border-radius: var(--r);
+    box-shadow: 0 1.4vw 2.6vw rgba(0,0,0,.6); opacity: 0; transform: scale(var(--zoom)); transition: opacity .25s var(--ease); pointer-events: none; }
+  .tile.focus::before { opacity: 1; }
+  .tile .art { aspect-ratio: 16 / 9; width: 100%; border-radius: var(--r); overflow: hidden; background: #1c1c22;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 .3vw .8vw rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.10);
+    transition: transform .32s var(--spring); position: relative; }
+  .tile .art::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.12); }
+  .tile .art img.banner { width: 100%; height: 100%; object-fit: cover; }
+  .tile .art img.icon { width: 36%; height: auto; }
+  .tile .art .glyph { font-size: 1.8vw; }
+  /* Specular sheen: a light band that sweeps across once when a tile gains focus. */
+  .tile .art::after, .wcard .poster::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 60%; pointer-events: none; z-index: 2;
+    background: linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.26) 50%, rgba(255,255,255,0) 100%);
+    opacity: 0; transform: translateX(0); }
+  body.anim-full .tile.focus .art::after, body.anim-full .wcard.focus .poster::after { animation: sheen .8s var(--ease) .06s 1 both; }
+  @keyframes sheen { from { opacity: 1; transform: translateX(0); } to { opacity: 1; transform: translateX(380%); } }
+  .tile .label, .wcard .label { position: absolute; left: -20%; right: -20%; top: 100%; text-align: center; font-size: .78vw; margin-top: .75vw;
+    opacity: 0; transition: opacity .2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .tile .label small, .wcard .label small { display: block; font-size: .56vw; color: var(--dim); margin-top: .1vw; }
+  .tile.focus .art { transform: scale(var(--zoom)); }
+  .tile.focus .label, .wcard.focus .label { opacity: 1; }
+  .tile.focus, .wcard.focus { z-index: 3; }
+
+  /* Watchlist row */
+  .wclip { overflow: visible; }
+  .wrow { display: flex; gap: 1.3vw; transition: transform .26s ease; }
+  .wcard { position: relative; flex: none; width: 7.4vw; }
+  .wcard .poster { aspect-ratio: 2 / 3; width: 100%; border-radius: var(--r); overflow: hidden; position: relative;
+    box-shadow: 0 .3vw .8vw rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.10); transition: transform .32s var(--spring), box-shadow .25s;
+    display: flex; flex-direction: column; justify-content: flex-end; padding: .6vw; background-size: cover; background-position: center; }
+  .wcard .poster .tt { font-size: .82vw; font-weight: 700; line-height: 1.15; text-shadow: 0 .1vw .4vw rgba(0,0,0,.5);
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .wcard .poster .sv { font-size: .52vw; opacity: .85; margin-top: .3vw; }
+  .wcard .poster.img .tt, .wcard .poster.img .sv { display: none; }
+  .wcard.focus .poster { transform: scale(1.1); box-shadow: 0 1.2vw 2.2vw rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.3); }
+  .wempty { font-size: .8vw; color: var(--sub); background: var(--card); border: 1px dashed rgba(255,255,255,.18);
+    border-radius: var(--r); padding: 1.1vw 1.3vw; max-width: 46vw; line-height: 1.5; }
+  .wempty b { color: var(--txt); }
+
+  /* Move mode, menu, toast */
+  .tile.moving .art, .wcard.moving .poster { animation: wiggle .32s ease-in-out infinite alternate;
+    box-shadow: 0 1.2vw 2.2vw rgba(0,0,0,.65), 0 0 0 .2vw rgba(255,255,255,.85); }
+  @keyframes wiggle { from { transform: scale(var(--zoom)) rotate(-1.5deg); } to { transform: scale(var(--zoom)) rotate(1.5deg); } }
+  #overlay { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  #overlay.show { display: flex; }
+  .menu { min-width: 22vw; max-height: 80vh; overflow: hidden; background: linear-gradient(165deg, rgba(58,58,70,.92), rgba(30,30,38,.94));
+    border: 1px solid var(--glass-brd); border-radius: 1.4vw; padding: 1.3vw; box-shadow: inset 0 1px 0 var(--glass-hl), 0 2vw 4vw rgba(0,0,0,.6);
+  }
+  .menu.pop { animation: pop .26s var(--spring) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(.6vw); } to { opacity: 1; transform: none; } }
+  .opt, .srow { transition: background .15s, color .15s; }
+  .mt { font-size: 1.25vw; font-weight: 600; margin-bottom: .8vw; text-align: center; }
+  .ms { font-size: .75vw; color: var(--sub); text-align: center; margin: -.4vw 0 .8vw; }
+  .opt { font-size: 1vw; padding: .7vw 1vw; border-radius: .7vw; margin-top: .3vw; color: var(--sub); text-align: center; }
+  .opt.sel { background: #f5f5f7; color: #111; font-weight: 600; }
+  /* Background follows music: album art, tiny and blurred, scaled up behind everything.
+     Blur runs on the small element before the scale-up, so it costs little; it only
+     changes on a track change (opacity crossfade). */
+  .tint { position: fixed; left: 37.5vw; top: 37.5vh; width: 25vw; height: 25vh; z-index: 1; pointer-events: none;
+    background: center / cover no-repeat; filter: blur(22px) saturate(1.5); transform: scale(4.4); opacity: 0;
+    transition: opacity 1.4s ease; }
+  .tint.on { opacity: .34; }
+  .tint-shade { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 30%, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 100%); }
+
+  /* Entry: one short, orchestrated rise when you come back to Home from an app. */
+  @keyframes rise { from { opacity: 0; transform: translateY(1.1vw); } to { opacity: 1; transform: none; } }
+  body.anim-full.enter header, body.anim-full.enter .band > *, body.anim-full.enter .foot, body.anim-full.enter .h,
+  body.anim-full.enter .grid > .tile:nth-child(-n+18) { animation: rise .42s var(--ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
+
+  /* Glass modes */
+  body.blur .panel, body.blur .menu, body.blur #drawer { -webkit-backdrop-filter: blur(1.4vw) saturate(1.5); backdrop-filter: blur(1.4vw) saturate(1.5); }
+  body.blur .panel { --glass-top: rgba(255,255,255,.10); --glass-bot: rgba(255,255,255,.02); }
+  body.solid { --glass-top: rgba(36,36,44,.96); --glass-bot: rgba(26,26,32,.96); --glass-hl: rgba(255,255,255,.08); }
+  body.solid .tint { display: none; }
+
+  /* Animation levels: Subtle keeps focus moves, drops sheen/entry; Off removes motion. */
+  body.anim-off *, body.anim-off *::before, body.anim-off *::after { transition: none !important; animation: none !important; }
+  body.anim-subtle .menu.pop, body.anim-subtle #drawer.enter .di { animation: none; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0s !important; } }
+
+  /* Launcher settings (see PREFS in the script) */
+  .menu.set { min-width: 34vw; }
+  .srow { display: flex; align-items: center; justify-content: space-between; font-size: .95vw; padding: .55vw 1vw; border-radius: .7vw; margin-top: .2vw; color: var(--sub); }
+  .srow .v { color: var(--txt); font-weight: 600; }
+  .srow.sel { background: #f5f5f7; color: #111; }
+  .srow.sel .v { color: #111; }
+  .srow.sel .v::before { content: "‹  "; opacity: .5; } .srow.sel .v::after { content: "  ›"; opacity: .5; }
+  .srow.act.sel .v::before, .srow.act.sel .v::after { content: ""; }
+  .sgrp { font-size: .7vw; font-weight: 600; color: var(--dim); margin: .9vw 1vw .15vw; }
+  .slist { max-height: 62vh; overflow: hidden; }
+  body.labels-always .tile .label { opacity: 1; }
+  body.labels-always #wh { margin-top: 2.6vw; }
+  body.labels-never .tile .label, body.labels-never .wcard .label { display: none; }
+  body.ring .tile.focus .art, body.ring .wcard.focus .poster { box-shadow: 0 1.2vw 2.2vw rgba(0,0,0,.65), 0 0 0 .18vw var(--accent); }
+  body.ring .np.focus { box-shadow: 0 0 0 .2vw var(--accent), 0 1vw 2vw rgba(0,0,0,.5); }
+  body.sharp { --r: .25vw; }
+  body.bg-black .ambient { display: none; } body.bg-black { --bg: #000; }
+  body.bg-midnight .ambient { display: none; } body.bg-midnight { --bg: #0a1024; }
+  body.bg-midnight { background: linear-gradient(180deg, #0d1733 0%, #05070f 100%); }
+  body.bg-sunset .ambient::before { background: radial-gradient(circle, #8f3b1d 0%, rgba(143,59,29,0) 65%); }
+  body.bg-sunset .ambient::after { background: radial-gradient(circle, #6e1f4a 0%, rgba(110,31,74,0) 65%); }
+  body.bg-forest .ambient::before { background: radial-gradient(circle, #1d6b4a 0%, rgba(29,107,74,0) 65%); }
+  body.bg-forest .ambient::after { background: radial-gradient(circle, #1f4f6e 0%, rgba(31,79,110,0) 65%); }
+  /* Continue Watching drawer (Left at the edge) */
+  #drawer { position: fixed; left: 0; top: 0; bottom: 0; width: 30vw; z-index: 16; transform: translateX(-102%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    background: linear-gradient(170deg, rgba(48,48,60,.90), rgba(16,16,22,.93)); border-right: 1px solid var(--glass-brd);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,.06), 2vw 0 4vw rgba(0,0,0,.5); padding: 2.2vw 1.6vw; overflow: hidden; }
+  #drawer.enter .di { animation: rise .34s var(--ease) both; }
+  #drawer.enter .di:nth-child(n+3) { animation-delay: .04s; } #drawer.enter .di:nth-child(n+5) { animation-delay: .08s; }
+  #drawer.enter .di:nth-child(n+7) { animation-delay: .12s; }
+  #drawer.show { transform: translateX(0); }
+  #dshade { position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .28s; }
+  #dshade.show { opacity: 1; }
+  .dt { font-size: 1.3vw; font-weight: 600; } .dsub { font-size: .7vw; color: var(--dim); margin-top: .2vw; }
+  .dlist { margin-top: 1vw; transition: transform .22s ease; }
+  .dg { font-size: .7vw; font-weight: 600; color: var(--dim); margin: 1.1vw .4vw .4vw; }
+  .di { display: flex; align-items: center; gap: .9vw; padding: .5vw .6vw; border-radius: .8vw; transition: background .15s; }
+  .di.sel { background: rgba(255,255,255,.12); box-shadow: 0 0 0 .15vw var(--accent); }
+  .di .th { width: 7.6vw; aspect-ratio: 16 / 9; border-radius: .5vw; flex: none; background: #26262e center / cover no-repeat; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; font-size: 1.2vw; }
+  .di .th img.icon { width: 40%; }
+  .di .th .pg { position: absolute; left: 0; bottom: 0; height: .25vw; background: var(--accent); }
+  .di .tx { min-width: 0; flex: 1; }
+  .di .tx b { display: block; font-size: .9vw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .di .tx span { display: block; font-size: .66vw; color: var(--sub); margin-top: .15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dnote { font-size: .66vw; color: var(--dim); line-height: 1.5; padding: .2vw .6vw .4vw; }
+  .dnote code { color: var(--sub); font-size: .6vw; }
+
+  /* Lyrics page */
+  #lyrics { position: fixed; inset: 0; z-index: 18; display: none; background: #000; overflow: hidden; }
+  #lyrics.show { display: block; animation: fadein .45s var(--ease) both; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  #lyrics .lbg { position: absolute; inset: -10%; background: #111 center / cover no-repeat; filter: blur(60px) saturate(1.3); opacity: .55; transform: scale(1.1); }
+  #lyrics .lshade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,.45) 45%, rgba(0,0,0,.6) 100%); }
+  #lyrics .lside { position: absolute; left: 5vw; top: 50%; transform: translateY(-50%); width: 24vw; }
+  #lyrics .lart { width: 24vw; aspect-ratio: 1; border-radius: 1vw; background: #222 center / cover no-repeat; box-shadow: 0 2vw 4vw rgba(0,0,0,.6); }
+  #lyrics .lttl { font-size: 1.6vw; font-weight: 700; margin-top: 1.4vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lyrics .lart2 { font-size: 1vw; color: var(--sub); margin-top: .3vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lyrics .lbar { height: .25vw; background: rgba(255,255,255,.2); border-radius: .2vw; margin-top: 1.2vw; overflow: hidden; }
+  #lyrics .lbar i { display: block; height: 100%; width: 0; background: var(--txt); }
+  #lyrics .lhint { font-size: .62vw; color: var(--dim); margin-top: .8vw; }
+  #lyrics .lwin { position: absolute; left: 35vw; right: 4vw; top: 0; bottom: 0; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%); }
+  #lyrics .lines { position: absolute; left: 0; right: 0; top: 50%; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  #lyrics .ln { font-size: 2.3vw; font-weight: 700; line-height: 1.3; padding: .5vw 0; color: rgba(255,255,255,.28); transition: color .3s, transform .3s; transform-origin: left center; }
+  #lyrics .ln.cur { color: #fff; transform: scale(1.04); }
+  #lyrics .ln.past { color: rgba(255,255,255,.45); }
+  #lyrics .plain .ln { font-size: 1.6vw; color: rgba(255,255,255,.75); }
+  #lyrics .lmsg { position: absolute; left: 35vw; top: 50%; transform: translateY(-50%); font-size: 1.6vw; color: var(--sub); }
+  #toast { position: fixed; left: 50%; bottom: 1.8vw; transform: translateX(-50%) translateY(1vw); z-index: 15; opacity: 0;
+    background: rgba(40,40,48,.96); border: 1px solid rgba(255,255,255,.12); padding: .65vw 1.4vw; border-radius: 2vw; font-size: .85vw;
+    transition: opacity .2s, transform .2s; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* ================= Minimal layout (v1.7) ================= */
+  #mini { position: fixed; inset: 0; z-index: 5; display: none; overflow: hidden;
+    --mtxt: #1d1e22; --msub: rgba(29,30,34,.62); --mtile: rgba(255,255,255,.52); --mtile-brd: rgba(255,255,255,.75);
+    --mtile-f: #ffffff; --mglyph: #1d1e22; --mshadow: rgba(40,48,60,.22); --mbar: rgba(29,30,34,.16); --mbar-on: #1d1e22; --mchip: rgba(255,255,255,.6); }
+  #mini.dark { --mtxt: #f2f3f5; --msub: rgba(242,243,245,.62); --mtile: rgba(22,24,28,.52); --mtile-brd: rgba(255,255,255,.07);
+    --mtile-f: rgba(62,66,74,.92); --mglyph: #f2f3f5; --mshadow: rgba(0,0,0,.5); --mbar: rgba(255,255,255,.2); --mbar-on: #f2f3f5; --mchip: rgba(30,32,37,.62); }
+  body.minimal #mini { display: block; }
+  body.minimal .wrap, body.minimal .ambient, body.minimal #drawer, body.minimal #dshade { visibility: hidden; }
+  #mwall, #mwall svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #mwall { transition: opacity .8s var(--ease); }
+  #mini, #mini .mtop { color: var(--mtxt); }
+  .mtop { position: absolute; left: 4.6vw; right: 4.6vw; top: 3.4vw; display: flex; justify-content: space-between; align-items: flex-start; }
+  .mclock .t { font-size: 3.1vw; font-weight: 400; letter-spacing: -.02em; line-height: 1; }
+  .mclock .d { font-size: 1.15vw; color: var(--msub); margin-top: .5vw; }
+  .mbtns { display: flex; gap: .7vw; }
+  .mbtn { width: 3.4vw; height: 3.4vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: background .2s, transform .25s var(--spring); }
+  .mbtn svg { width: 1.6vw; height: 1.6vw; fill: currentColor; }
+  .mbtn.focus { background: var(--mtile-f); transform: scale(1.1); box-shadow: 0 .6vw 1.4vw var(--mshadow); }
+  .mmid { position: absolute; left: 4.6vw; right: 4.6vw; top: 29vh; }
+  .mchipw { display: flex; height: 4.6vh; align-items: center; }
+  .mchip { display: inline-flex; align-items: center; gap: .6vw; padding: .45vw 1.1vw .45vw .9vw; border-radius: 3vw; font-size: 1.05vw;
+    background: var(--mchip); color: var(--mtxt); transition: background .2s, transform .25s var(--spring), box-shadow .2s; }
+  .mchip svg { width: 1vw; height: 1vw; fill: currentColor; transition: transform .35s var(--ease); }
+  .mchip.open svg { transform: rotate(90deg); }
+  .mchip b { font-weight: 600; font-size: .8vw; background: var(--mbar); padding: .1vw .5vw; border-radius: 1vw; }
+  .mchip.focus { background: var(--mtile-f); transform: scale(1.06); box-shadow: 0 .6vw 1.4vw var(--mshadow); }
+  .mcw { max-height: 0; opacity: 0; overflow: hidden; transition: max-height .45s var(--ease), opacity .35s var(--ease); }
+  .mcw.open { max-height: 40vh; opacity: 1; }
+  .mcwrow { display: flex; gap: 1.6vw; padding: 1.4vh 0 2.4vh; transition: transform .35s var(--ease); }
+  .mcard { flex: 0 0 auto; width: 21.6vw; }
+  .mcard .pic { width: 100%; height: 12.15vw; border-radius: .9vw; background: #2a2d33 center/cover no-repeat; position: relative; overflow: hidden;
+    display: flex; align-items: flex-end; padding: .8vw; transition: transform .3s var(--spring), box-shadow .3s; }
+  .mcard .pic .tt { font-size: 1.4vw; font-weight: 600; color: #fff; text-shadow: 0 .1vw .6vw rgba(0,0,0,.5); }
+  .mcard .pic.big { align-items: center; justify-content: center; text-align: center; font-size: 1.1vw; color: #fff; }
+  .mcard .pb { height: .32vw; border-radius: .2vw; background: var(--mbar); margin-top: .6vw; overflow: hidden; }
+  .mcard .pb i { display: block; height: 100%; background: var(--mbar-on); }
+  .mcard .ti { font-size: 1.15vw; margin-top: .55vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mcard .su { font-size: .9vw; color: var(--msub); margin-top: .2vw; display: flex; align-items: center; gap: .4vw; white-space: nowrap; overflow: hidden; }
+  .mcard .su img { width: 1vw; height: 1vw; }
+  .mcard.focus .pic { transform: scale(1.05); box-shadow: 0 1vw 2vw var(--mshadow), 0 0 0 .18vw var(--mbar-on); }
+  .mfav { display: flex; gap: 1.4vw; padding-top: 1.2vh; }
+  .mtile { flex: 1 1 0; min-width: 0; position: relative; }
+  .mtile .box { height: 7.6vw; border-radius: .9vw; background: var(--mtile); border: 1px solid var(--mtile-brd); display: flex; align-items: center; justify-content: center;
+    color: var(--mglyph); transition: transform .3s var(--spring), background .2s, box-shadow .3s; }
+  body.sharp .mtile .box, body.sharp .mcard .pic { border-radius: .2vw; }
+  .mtile .box svg { width: 48%; height: 60%; fill: currentColor; }
+  .mtile .box svg text { fill: currentColor; font-family: inherit; }
+  .mtile .box img { width: 3.6vw; height: 3.6vw; object-fit: contain; }
+  .mtile.colour .box { overflow: hidden; }
+  .mtile.colour .box img.ban { width: 100%; height: 100%; object-fit: cover; }
+  .mtile.colour .box img.col { width: 4.4vw; height: 4.4vw; }
+  .mtile .box img.mono { filter: brightness(0); opacity: .86; }
+  #mini.dark .mtile .box img.mono { filter: brightness(0) invert(1); opacity: .92; }
+  .mtile .box img.grey { filter: grayscale(1) contrast(1.05); opacity: .9; }
+  .mtile .box .lt { font-size: 2.2vw; font-weight: 600; }
+  .mtile .nm { position: absolute; left: 0; right: 0; top: 100%; margin-top: .9vw; text-align: center; font-size: .95vw; color: var(--mtxt); opacity: 0; transition: opacity .2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mtile.focus .box { background: var(--mtile-f); transform: scale(var(--zoom)); box-shadow: 0 1.2vw 2.4vw var(--mshadow); }
+  body.ring .mtile.focus .box, body.ring .mchip.focus, body.ring .mbtn.focus { box-shadow: 0 1.2vw 2.4vw var(--mshadow), 0 0 0 .18vw var(--accent); }
+  .mtile.focus .nm { opacity: 1; }
+  .mtile.moving .box { animation: wiggle .3s ease-in-out infinite alternate; }
+  .mtile.add .box { border-style: dashed; background: transparent; font-size: 2vw; color: var(--msub); }
+  .mspot { position: absolute; left: 4.6vw; bottom: 2.6vh; height: 5.2vh; display: flex; align-items: center; gap: .6vw; padding: 0 1.1vw 0 .8vw; border-radius: 3vw;
+    background: var(--mchip); color: var(--mtxt); font-size: 1vw; transition: transform .25s var(--spring), background .2s, box-shadow .2s; }
+  .mspot svg { width: 1.7vw; height: 1.7vw; fill: #1ed760; }
+  .mspot.focus { background: var(--mtile-f); transform: scale(1.08); box-shadow: 0 .6vw 1.4vw var(--mshadow); }
+  body.ring .mspot.focus { box-shadow: 0 .6vw 1.4vw var(--mshadow), 0 0 0 .18vw var(--accent); }
+  .mstrip { position: absolute; left: 4.6vw; right: 4.6vw; bottom: 2.6vh; height: 5.2vh; display: flex; align-items: center; gap: 2vw;
+    font-size: .95vw; color: var(--msub); white-space: nowrap; transition: opacity .3s; }
+  .mstrip .sg { display: flex; align-items: center; gap: .55vw; overflow: hidden; }
+  .mstrip .sg b { color: var(--mtxt); font-weight: 600; }
+  .mstrip .sg i { font-style: normal; opacity: .6; font-size: .85em; margin-left: .1vw; }
+  .mstrip .up { color: #23a455; } .mstrip .dn { color: #e0453a; }
+  #mini.dark .mstrip .up { color: #30d158; } #mini.dark .mstrip .dn { color: #ff6b61; }
+  .mstrip .wxi svg { width: 1.6vw; height: 1.6vw; vertical-align: middle; }
+  .mstrip .snp { margin-left: auto; min-width: 0; }
+  .mstrip .sa { width: 2.6vw; height: 2.6vw; border-radius: .4vw; background: var(--mbar) center/cover; flex: 0 0 auto; }
+  .mstrip .st { overflow: hidden; text-overflow: ellipsis; max-width: 22vw; }
+  .mstrip .sb { width: 2.2vw; height: 2.2vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--mtxt); flex: 0 0 auto; transition: background .2s, transform .2s; }
+  .mstrip .sb svg { width: 1vw; height: 1vw; fill: currentColor; }
+  .mstrip .sb.wide { width: auto; padding: 0 .9vw; border-radius: 1.2vw; }
+  .mstrip.focus .sb.sel { background: var(--mtile-f); transform: scale(1.12); box-shadow: 0 .4vw 1vw var(--mshadow); }
+  .mstrip .sep2 { width: 1px; height: 2.2vh; background: var(--mbar); }
+  /* All apps / search sheet */
+  #msheet { position: fixed; inset: 0; z-index: 18; display: none; color: #f2f3f5; background: rgba(14,15,18,.97); padding: 4vw 4.6vw; }
+  body.blur #msheet { background: rgba(12,13,16,.6); -webkit-backdrop-filter: blur(2vw); backdrop-filter: blur(2vw); }
+  #msheet.show { display: block; animation: fadein .2s var(--ease) both; }
+  #msheet .sh { font-size: 1.9vw; font-weight: 500; }
+  #msheet .ss { font-size: .95vw; color: rgba(242,243,245,.55); margin-top: .4vw; }
+  .aclip { position: absolute; left: 4.6vw; right: 4.6vw; top: 9.6vw; bottom: 0; overflow: hidden; }
+  .agrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2.6vw 1.4vw; padding: 1vw 0 6vw; transition: transform .3s var(--ease); }
+  .agrid .mtile .box { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.06); color: #f2f3f5; height: 6.6vw; }
+  .agrid .mtile .box img.mono { filter: brightness(0) invert(1); }
+  .agrid .mtile .nm { opacity: .75; color: #f2f3f5; margin-top: .6vw; }
+  .agrid .mtile.focus .box { background: rgba(255,255,255,.2); }
+  .agrid .mtile.focus .nm { opacity: 1; }
+  .agrid .mtile .star { position: absolute; top: .4vw; right: .5vw; font-size: .8vw; color: #ffd60a; }
+  .sbar { display: flex; align-items: center; gap: 1vw; margin-top: 1.6vw; }
+  .sbar .in { flex: 1; display: flex; align-items: center; gap: .8vw; height: 4vw; padding: 0 1.3vw; border-radius: 2vw; background: rgba(255,255,255,.08); border: .15vw solid transparent; transition: border-color .2s, background .2s; }
+  .sbar .in svg, .sbar .mic svg { width: 1.5vw; height: 1.5vw; fill: currentColor; flex: 0 0 auto; }
+  .sbar input { flex: 1; background: none; border: 0; outline: 0; color: #fff; font: inherit; font-size: 1.4vw; caret-color: var(--accent); }
+  .sbar input::placeholder { color: rgba(242,243,245,.4); }
+  .sbar .in.sel { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.14); }
+  .sbar .mic { width: 4vw; height: 4vw; border-radius: 50%; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; transition: transform .2s var(--spring), background .2s; }
+  .sbar .mic.sel { background: #fff; color: #111; transform: scale(1.1); }
+  .sbar .mic.live { background: #ff453a; color: #fff; animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(255,69,58,.5); } to { box-shadow: 0 0 0 1vw rgba(255,69,58,0); } }
+  .shint { font-size: .95vw; color: rgba(242,243,245,.55); margin: 1vw 0 0 1.4vw; min-height: 1.2vw; }
+  .sres { margin-top: 1.2vw; max-height: 62vh; overflow: hidden; }
+  .sr.ttl { padding: .5vw 1.2vw; }
+  .sr .pst { width: 2.6vw; height: 3.8vw; border-radius: .4vw; overflow: hidden; background: rgba(255,255,255,.08); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  .sr .pst img { width: 100%; height: 100%; object-fit: cover; }
+  .sr .tt { display: flex; flex-direction: column; min-width: 0; }
+  .sr .tt b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+  .sr .tt span { font-size: .85vw; color: rgba(242,243,245,.55); }
+  .sr.off { padding-left: 4.4vw; font-size: 1.05vw; }
+  .sr { display: flex; align-items: center; gap: 1vw; padding: .7vw 1.2vw; border-radius: .9vw; font-size: 1.2vw; transition: background .15s; }
+  .sr .ic { width: 2.6vw; height: 2.6vw; border-radius: .6vw; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .sr .ic img { width: 1.8vw; height: 1.8vw; filter: brightness(0) invert(1); }
+  .sr .ic img.grey { filter: grayscale(1); }
+  .sr .ic svg { width: 1.4vw; height: 1.4vw; fill: currentColor; }
+  .sr small { color: rgba(242,243,245,.5); font-size: .9vw; margin-left: auto; }
+  .sr.sel { background: rgba(255,255,255,.16); }
+  body.anim-full.enter .mclock, body.anim-full.enter .mbtns, body.anim-full.enter .mchipw, body.anim-full.enter .mtile, body.anim-full.enter .mstrip { animation: rise .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+  body.anim-off #mini *, body.anim-off #msheet, body.anim-off #msheet * { transition: none !important; animation: none !important; }
+  /* ================= Scores (v1.8) ================= */
+  .mchipw { gap: .8vw; }
+  .mchip.msc { display: none; font-variant-numeric: tabular-nums; }
+  .mchip.msc.on { display: inline-flex; }
+  .mchip.msc .lv { width: .55vw; height: .55vw; border-radius: 50%; background: #ff453a; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .mchip.msc .dim { color: var(--msub); }
+  #mini.sc-small .mchip.msc { font-size: .9vw; }
+  #mini.sc-large .mchip.msc { font-size: 1.3vw; padding: .6vw 1.3vw .6vw 1.1vw; }
+  .msp .mspin { padding: 1.4vh 0 2.2vh; }
+  .scard { background: var(--mchip); border-radius: 1vw; padding: 1.1vw 1.4vw; display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.6vw; font-variant-numeric: tabular-nums; transition: box-shadow .2s; }
+  .scard.focus { box-shadow: 0 0 0 .16vw var(--mbar-on), 0 1vw 2vw var(--mshadow); }
+  .scard .hd { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: .85vw; color: var(--msub); margin-bottom: -.6vw; }
+  .scard .tm { display: flex; align-items: center; gap: .8vw; font-size: 1.25vw; margin: .35vw 0; }
+  .scard .tm img { width: 1.9vw; height: 1.9vw; object-fit: contain; }
+  .scard .tm .sc { margin-left: auto; font-weight: 600; font-size: 1.45vw; }
+  .scard .tm.dimt { color: var(--msub); }
+  .scard .need { font-size: 1vw; margin-top: .5vw; font-weight: 600; }
+  .scard .st { font-size: .9vw; color: var(--msub); margin-top: .3vw; }
+  .scard table { width: 100%; border-collapse: collapse; font-size: .85vw; }
+  .scard th { text-align: right; font-weight: 500; color: var(--msub); padding: .1vw .3vw; }
+  .scard td { text-align: right; padding: .12vw .3vw; }
+  .scard th:first-child, .scard td:first-child { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12vw; }
+  .scard td.now { font-weight: 600; }
+  .scard .sub { font-size: .8vw; color: var(--msub); margin: .5vw 0 .15vw; }
+  .scard .big { display: flex; align-items: center; justify-content: center; gap: 1.6vw; font-size: 1.3vw; }
+  .scard .big img { width: 3vw; height: 3vw; object-fit: contain; }
+  .scard .big .sc { font-size: 2.6vw; font-weight: 600; }
+  .scard .ev { font-size: .9vw; display: flex; gap: 1vw; margin: .15vw 0; }
+  .scard .ev.r { justify-content: flex-end; }
+  .scard .bar { display: grid; grid-template-columns: 3vw 1fr 3vw; align-items: center; gap: .6vw; font-size: .85vw; margin: .3vw 0; }
+  .scard .bar .t { grid-column: 1 / -1; text-align: center; color: var(--msub); font-size: .75vw; margin-bottom: -.2vw; }
+  .scard .bar i { display: block; height: .3vw; border-radius: .2vw; background: linear-gradient(90deg, var(--mbar-on) var(--p), var(--mbar) var(--p)); }
+  .scard .bar span:last-child { text-align: right; }
+  .scard .dots { grid-column: 1 / -1; text-align: center; font-size: .8vw; color: var(--msub); margin-top: -.6vw; }
+  #mini.sc-small .scard { font-size: 90%; transform-origin: top left; }
+  #mini.sc-small .scard .tm { font-size: 1.05vw; } #mini.sc-small .scard .tm .sc { font-size: 1.2vw; }
+  #mini.sc-large .scard .tm { font-size: 1.5vw; } #mini.sc-large .scard .tm .sc { font-size: 1.8vw; }
+  #mini.sc-large .scard table { font-size: 1vw; }
+  #mini.sc-large .msp.open { max-height: 52vh; }
+  /* ================= Minimal: Now Playing (v1.10) ================= */
+  .mtint { position: absolute; left: 37.5%; top: 37.5%; width: 25%; height: 25%; pointer-events: none; background: center / cover no-repeat;
+    filter: blur(22px) saturate(1.6); transform: scale(4.6); opacity: 0; transition: opacity 1.6s ease; }
+  .mtint.on { opacity: .32; }
+  #mini.dark .mtint.on { opacity: .5; }
+  .mtshade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.6s ease;
+    background: linear-gradient(180deg, rgba(241,243,245,.0) 0%, rgba(241,243,245,.35) 100%); }
+  #mini.dark .mtshade { background: linear-gradient(180deg, rgba(10,11,14,.15) 0%, rgba(10,11,14,.55) 100%); }
+  .mtshade.on { opacity: 1; }
+  .mnp { margin-top: 4.2vh; max-height: 22vh; opacity: 1; transition: max-height .45s var(--ease), opacity .35s var(--ease), margin .45s var(--ease); }
+  .mnp.off { max-height: 0; opacity: 0; margin-top: 0; overflow: hidden; }
+  .mnpc { display: flex; align-items: center; gap: 1.6vw; width: 46vw; padding: 1vw 1.2vw; border-radius: 1.1vw; background: var(--mchip);
+    border: 1px solid var(--mtile-brd); position: relative; transition: transform .3s var(--spring), box-shadow .3s; }
+  .mnp.focus .mnpc { box-shadow: 0 1vw 2.4vw var(--mshadow); }
+  body.ring .mnp.focus .mnpc { box-shadow: 0 1vw 2.4vw var(--mshadow), 0 0 0 .16vw var(--accent); }
+  .mnpc .art { width: 7.4vw; height: 7.4vw; border-radius: .7vw; background: var(--mbar) center/cover no-repeat; flex: 0 0 auto; position: relative; }
+  .mnpc .aw { position: relative; flex: 0 0 auto; }
+  .mnpc .aw .art { position: relative; }
+  .mnpc .glow { position: absolute; inset: 0; border-radius: .7vw; background: center/cover no-repeat; filter: blur(1.4vw) saturate(1.8); opacity: 0; transform: scale(1.05); transition: opacity .8s; }
+  .mnp.playing .mnpc .glow { opacity: .75; }
+  body.anim-full .mnp.playing .mnpc .glow { animation: glow 3.6s ease-in-out infinite alternate; }
+  @keyframes glow { from { opacity: .45; transform: scale(1.02); } to { opacity: .9; transform: scale(1.16); } }
+  .mnpc .meta { flex: 1; min-width: 0; }
+  .mnpc .src { font-size: .85vw; color: var(--msub); display: flex; align-items: center; gap: .6vw; }
+  .mnpc .ttl { font-size: 1.5vw; font-weight: 600; margin-top: .3vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mnpc .art2 { font-size: 1vw; color: var(--msub); margin-top: .2vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mnpc .bar { height: .28vw; border-radius: .2vw; background: var(--mbar); margin-top: .8vw; overflow: hidden; }
+  .mnpc .bar i { display: block; height: 100%; width: 0; background: var(--mbar-on); transition: width 1s linear; }
+  .mnpc .ctl { display: flex; gap: .6vw; margin-top: .7vw; }
+  .mnpc .b { height: 2.4vw; min-width: 2.4vw; border-radius: 1.2vw; display: flex; align-items: center; justify-content: center; padding: 0 .7vw; font-size: .9vw; color: var(--mtxt); transition: background .2s, transform .2s var(--spring); }
+  .mnpc .b svg { width: 1.1vw; height: 1.1vw; fill: currentColor; }
+  .mnp.focus .mnpc .b.sel { background: var(--mtile-f); transform: scale(1.12); box-shadow: 0 .4vw 1vw var(--mshadow); }
+  .eq { display: inline-flex; align-items: flex-end; gap: .14vw; height: .9vw; }
+  .eq i { width: .2vw; height: 30%; background: var(--mbar-on); border-radius: .1vw; }
+  .mnp.playing .eq i { animation: eq 1s ease-in-out infinite alternate; }
+  .eq i:nth-child(2) { animation-delay: -.3s !important; } .eq i:nth-child(3) { animation-delay: -.6s !important; } .eq i:nth-child(4) { animation-delay: -.15s !important; }
+  @keyframes eq { 0% { height: 20%; } 50% { height: 100%; } 100% { height: 45%; } }
+  body.anim-subtle .mnp.playing .eq i { animation-duration: 2s; }
+  .mnpc.ask .ttl { font-size: 1.3vw; }
+  .mnpc.ask code { font-size: .75vw; color: var(--msub); }
+  /* ================= Minimal: Stage layout (v1.12) ================= */
+  .mstage { position: absolute; left: 4.6vw; right: 4.6vw; top: 17vh; height: 37vh; display: flex; gap: 2.6vw; transition: opacity .35s var(--ease); }
+  #mini.cwopen .mstage { opacity: 0; pointer-events: none; }
+  .mmid { top: 57vh; transition: top .45s var(--ease); }
+  #mini.cwopen .mmid { top: 22vh; }
+  .mchip.msc, .mchip.msc.on { display: none; }
+  .mhero { flex: 1; min-width: 0; position: relative; }
+  .mhero .mnp { margin: 0; max-height: none; height: 100%; opacity: 1; }
+  .mhero .msp { display: none; height: 100%; }
+  .mhero .msp.open { display: block; animation: fadein .3s var(--ease) both; }
+  .mhero .msp .mspin { padding: 0; height: 100%; }
+  .mhero .msp .scard { height: 100%; overflow: hidden; align-content: start; }
+  .mhero.score .mnp { display: none; }
+  .hnp { display: flex; gap: 2.4vw; align-items: center; height: 100%; }
+  .hnp .aw { position: relative; flex: 0 0 auto; }
+  .hnp .art { position: relative; width: 15.6vw; height: 15.6vw; border-radius: 1vw; background: var(--mbar) center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center; font-size: 4vw; color: var(--msub); }
+  .hnp .glow { position: absolute; inset: 0; border-radius: 1vw; background: center/cover no-repeat; filter: blur(2vw) saturate(1.8); opacity: 0; transform: scale(1.04); transition: opacity .8s; }
+  .hnp.playing .glow { opacity: .7; }
+  body.anim-full .hnp.playing .glow { animation: glow 3.6s ease-in-out infinite alternate; }
+  .hnp .meta { flex: 1; min-width: 0; max-width: 42vw; }
+  .hnp .src { font-size: .95vw; color: var(--msub); display: flex; align-items: center; gap: .6vw; }
+  .hnp .ttl { font-size: 3.3vw; font-weight: 600; letter-spacing: -.015em; line-height: 1.08; margin-top: .5vw; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hnp .art2 { font-size: 1.3vw; color: var(--msub); margin-top: .45vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hnp .lyl { font-size: 1.45vw; margin-top: 1.1vw; min-height: 1.9vw; color: var(--mtxt); opacity: .86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .3s; }
+  .hnp .bar { height: .3vw; border-radius: .2vw; background: var(--mbar); margin-top: 1.2vw; overflow: hidden; }
+  .hnp .bar i { display: block; height: 100%; width: 0; background: var(--mbar-on); transition: width 1s linear; }
+  .hnp .ctl { display: flex; gap: .8vw; margin-top: 1vw; align-items: center; }
+  .hnp .b { height: 3vw; min-width: 3vw; border-radius: 1.5vw; display: flex; align-items: center; justify-content: center; padding: 0 .9vw; font-size: 1vw; color: var(--mtxt);
+    transition: background .2s, transform .2s var(--spring), box-shadow .2s; }
+  .hnp .b svg { width: 1.25vw; height: 1.25vw; fill: currentColor; }
+  .hnp .b.sp { gap: .5vw; background: var(--mchip); }
+  .hnp .b.sp i { width: 1.1vw; height: 1.1vw; border-radius: 50%; background: #1ed760; }
+  .mnp.focus .hnp .b.sel { background: var(--mtile-f); transform: scale(1.1); box-shadow: 0 .5vw 1.2vw var(--mshadow); }
+  body.ring .mnp.focus .hnp .b.sel { box-shadow: 0 .5vw 1.2vw var(--mshadow), 0 0 0 .16vw var(--accent); }
+  .hnp .eq { height: 1vw; }
+  .hnp.playing .eq i { animation: eq 1s ease-in-out infinite alternate; }
+  body.anim-subtle .hnp.playing .eq i { animation-duration: 2s; }
+  body.anim-off .hnp .eq i { animation: none; }
+  .mside { width: 23.5vw; display: flex; flex-direction: column; gap: 1.4vh; padding-top: .4vh; }
+  .scc { background: var(--mchip); border: 1px solid var(--mtile-brd); border-radius: 1vw; padding: .9vw 1.2vw; transition: transform .25s var(--spring), box-shadow .2s, background .2s; font-variant-numeric: tabular-nums; }
+  .scc .tg { font-size: .85vw; color: var(--msub); display: flex; align-items: center; gap: .5vw; }
+  .scc .mn { font-size: 1.35vw; margin-top: .35vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scc .sb2 { font-size: .9vw; color: var(--msub); margin-top: .25vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scc .lv { width: .55vw; height: .55vw; border-radius: 50%; background: #ff453a; animation: blink 1.4s ease-in-out infinite; }
+  .scc.focus { background: var(--mtile-f); transform: scale(1.04); box-shadow: 0 .8vw 1.8vw var(--mshadow); }
+  body.ring .scc.focus { box-shadow: 0 .8vw 1.8vw var(--mshadow), 0 0 0 .16vw var(--accent); }
+  .scc.open { border-color: var(--mbar-on); }
+  .scc.wx { display: flex; align-items: center; gap: .9vw; }
+  .scc.wx svg { width: 2.4vw; height: 2.4vw; }
+  #mini.sc-small .scc .mn { font-size: 1.15vw; } #mini.sc-large .scc .mn { font-size: 1.6vw; }
+
+  /* 1.15/1.16 */
+  .drow { font-size: .78vw; padding: .45vw 1vw; color: var(--dim); line-height: 1.35; }
+  .drow b { display: block; font-weight: 600; color: inherit; opacity: .8; }
+  .drow pre { white-space: pre-wrap; word-break: break-word; font-size: .66vw; margin: 0; }
+  .k { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+  .k b { font-weight: inherit; opacity: .42; }
+  .k u { text-decoration: none; position: absolute; left: 0; top: 0; right: 0; transition: clip-path 1s linear; }
+  .ln .k u { transition-duration: .25s; }
+  .hnp .lyl .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hnp .art.sport { display: flex; align-items: center; justify-content: center; font-size: 6.5vw; background: var(--mchip); }
+  .hnp .art.wide { width: 24vw; height: 13.5vw; display: flex; align-items: center; justify-content: center; font-size: 3vw; color: var(--msub); }
+  .hnp .msc { font-size: 3.4vw; font-weight: 700; letter-spacing: -.02em; line-height: 1.08; margin-top: .5vw; }
+  .hnp .src .lv { display: inline-block; width: .6vw; height: .6vw; border-radius: 50%; background: #ff453a; margin-right: .2vw; }
+  #mwall .photo { position: absolute; inset: 0; background: center/cover no-repeat; }
+  #mini.dark #mwall .photo { filter: brightness(.72); }
+  #alert { position: fixed; left: 50%; top: 3vh; transform: translate(-50%, -180%); z-index: 70; padding: 1vw 2.2vw; border-radius: 2vw;
+    background: rgba(18,20,26,.94); color: #fff; font-size: 1.5vw; font-weight: 600; box-shadow: 0 1vw 3vw rgba(0,0,0,.45);
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; white-space: nowrap; pointer-events: none; opacity: 0; }
+  #alert.show { transform: translate(-50%, 0); opacity: 1; }
+  #alert small { font-weight: 400; opacity: .72; margin-left: 1vw; font-size: 1.1vw; }
+  #amb { position: fixed; inset: 0; z-index: 90; background: #050506; color: #f5f5f7; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+  #amb.show { opacity: 1; }
+  #amb.night { filter: brightness(.55); }
+  #amb .bg { position: absolute; inset: -6%; background: center/cover no-repeat; filter: blur(4vw) brightness(.42) saturate(1.3); }
+  #amb .in { position: absolute; left: 8vw; bottom: 13vh; transition: transform 3s ease; }
+  #amb .tm { font-size: 11vw; font-weight: 200; letter-spacing: -.04em; line-height: 1; }
+  #amb .dt { font-size: 1.8vw; opacity: .72; margin-top: .8vw; }
+  #amb .row { display: flex; gap: 1.6vw; align-items: center; margin-top: 3vw; font-size: 1.7vw; font-weight: 600; }
+  #amb .row .a { width: 6vw; height: 6vw; border-radius: .6vw; background: center/cover #222; flex: 0 0 auto; }
+  #amb .row .s { opacity: .7; font-size: 1.2vw; font-weight: 400; margin-top: .3vw; }
+  #amb .row .lv { display: inline-block; width: .6vw; height: .6vw; border-radius: 50%; background: #ff453a; margin-right: .3vw; }
+  /* 1.16: larger settings and menus for reading from the sofa */
+  .menu { max-height: 90vh; }
+  .menu.set { min-width: 54vw; max-width: 64vw; padding: 1.8vw 2vw; }
+  .menu.set .mt { font-size: 1.9vw; margin-bottom: .9vw; }
+  .menu.set .ms { font-size: 1.1vw; margin: -.3vw 0 1vw; }
+  .menu.set .srow { font-size: 1.45vw; padding: .8vw 1.3vw; border-radius: .9vw; margin-top: .25vw; gap: 2vw; }
+  .menu.set .srow .v { max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu.set .sgrp { font-size: 1.05vw; margin: 1.3vw 1.3vw .25vw; letter-spacing: .02em; }
+  .menu.set .slist { max-height: 72vh; }
+  .menu .opt { font-size: 1.4vw; padding: .9vw 1.4vw; }
+  .menu .mt { font-size: 1.6vw; }
+  .menu.set .drow { font-size: 1.1vw; padding: .6vw 1.3vw; }
+  .menu.set .drow pre { font-size: .95vw; }
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+<div class="tint" id="tintA"></div><div class="tint" id="tintB"></div><div class="tint-shade" id="tshade"></div>
+
+<div class="wrap">
+  <header>
+    <div class="greet" id="greet"></div>
+    <div class="clock"><div class="d" id="date"></div><div class="t" id="time">--:--</div></div>
+  </header>
+
+  <div class="band">
+    <div class="panel mk" id="market"></div>
+    <div class="sep"></div>
+    <div class="panel wx" id="weather"><div class="place">Weather</div><div class="info"><div class="line">Loading weather…</div></div></div>
+    <div class="panel np" id="np"></div>
+  </div>
+  <div class="foot" id="foot">Gold &amp; Silver: COMEX futures × USDINR + Indian import duty (see settings), so close to MCX but not exact. Crude: NYMEX. Yahoo Finance, delayed. Weather: Open-Meteo.</div>
+
+  <div class="lower" id="lower">
+    <div class="scroll" id="scroll">
+      <div class="h">Apps <span>Hold <b>OK</b> on an app to move or hide it</span></div>
+      <div class="grid" id="grid"></div>
+      <div class="h" id="wh">Watchlist <span id="winfo"></span></div>
+      <div class="wclip"><div class="wrow" id="wrow"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="mini">
+  <div id="mwall"></div><div class="mtint" id="mtA"></div><div class="mtint" id="mtB"></div><div class="mtshade" id="mtshade"></div>
+  <div class="mtop">
+    <div class="mclock"><div class="t" id="mtime">--:--</div><div class="d" id="mdate"></div></div>
+    <div class="mbtns" id="mbtns"></div>
+  </div>
+  <div class="mstage" id="mstage">
+    <div class="mhero" id="mhero"><div class="mnp" id="mnp"></div><div class="msp" id="msp"><div class="mspin" id="mspin"></div></div></div>
+    <div class="mside" id="mside"></div>
+  </div>
+  <div class="mmid" id="mmid">
+    <div class="mchipw"><div class="mchip" id="mchip"></div><div class="mchip msc" id="msccr"></div><div class="mchip msc" id="mscfb"></div></div>
+    <div class="mcw" id="mcw"><div class="mcwrow" id="mcwrow"></div></div>
+    <div class="mfav" id="mfav"></div>
+  </div>
+  <div class="mstrip" id="mstrip"></div>
+</div>
+<div id="msheet"></div>
+<div id="dshade"></div>
+<div id="drawer"></div>
+<div id="lyrics"><div class="lbg" id="lbg"></div><div class="lshade"></div>
+  <div class="lside"><div class="lart" id="lart"></div><div class="lttl" id="lttl"></div><div class="lart2" id="lartist"></div>
+    <div class="lbar"><i id="lbar"></i></div><div class="lhint">◀ ▶ previous / next · OK play / pause · Back closes</div></div>
+  <div class="lwin" id="lwin"></div><div class="lmsg" id="lmsg"></div></div>
+<div id="overlay"></div>
+<div id="toast"></div>
+<div id="alert"></div>
+<div id="amb"></div>
+
+<script>
+(function () {
+  "use strict";
+  var NATIVE = typeof window.TV !== "undefined";
+  var QUOTES_MS = 5 * 60 * 1000, WEATHER_MS = 15 * 60 * 1000;
+  var OZ_G = 31.1034768, COLS = 7;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; } catch (e) { return def; } }
+  function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+  function fmt(n, dec) { return n.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+
+  /* ================= Launcher settings ================= */
+  // Each setting: key, group, label, list of [value, display text]. Saved as localStorage "prefs".
+  // City centres (public coordinates), first is the default.
+  var CITIES = [["vadodara", "Vadodara", 22.3072, 73.1812], ["ahmedabad", "Ahmedabad", 23.0225, 72.5714], ["surat", "Surat", 21.1702, 72.8311],
+    ["mumbai", "Mumbai", 19.076, 72.8777], ["pune", "Pune", 18.5204, 73.8567], ["delhi", "Delhi", 28.6139, 77.209], ["bengaluru", "Bengaluru", 12.9716, 77.5946],
+    ["hyderabad", "Hyderabad", 17.385, 78.4867], ["chennai", "Chennai", 13.0827, 80.2707], ["kolkata", "Kolkata", 22.5726, 88.3639], ["jaipur", "Jaipur", 26.9124, 75.7873]];
+  function city() { return CITIES.filter(function (c) { return c[0] === PREFS.city; })[0] || CITIES[0]; }
+  var PREF_DEFS = [
+    { k: "layout", g: "Layout", t: "Home layout", o: [["minimal", "Minimal"], ["classic", "Classic"]] },
+    { k: "mtheme", g: "Layout", t: "Minimal: light / dark", o: [["auto", "By time of day"], ["light", "Always light"], ["dark", "Always dark"]] },
+    { k: "micons", g: "Layout", t: "Minimal: app icons", o: [["colour", "Full colour"], ["mono", "Single colour"]] },
+    { k: "mwall", g: "Layout", t: "Minimal: wallpaper", o: [["mountains", "Mountains"], ["plain", "Plain"], ["custom", "My photo (phone page)"]] },
+    { k: "mstrip", g: "Layout", t: "Minimal: info strip", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "hero", g: "Layout", t: "Stage: main card", o: [["auto", "Smart: music, match, resume"], ["music", "Music only"]] },
+    { k: "amb", g: "Layout", t: "Ambient screen when idle", o: [[10, "After 10 min"], [5, "After 5 min"], [20, "After 20 min"], [0, "Off"]] },
+    { k: "chime", g: "Layout", t: "Continue Watching chime", o: [[true, "On"], [false, "Off"]] },
+    { k: "cols", g: "Grid", t: "Apps per row", o: [[5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9"]] },
+    { k: "labels", g: "Grid", t: "App names", o: [["focus", "On focus"], ["always", "Always"], ["never", "Never"]] },
+    { k: "zoom", g: "Grid", t: "Focus zoom", o: [[1.13, "Large"], [1.07, "Small"], [1, "Off"]] },
+    { k: "ring", g: "Grid", t: "Focus outline", o: [[false, "Off"], [true, "On"]] },
+    { k: "bg", g: "Look", t: "Background", o: [["aurora", "Aurora"], ["sunset", "Sunset"], ["forest", "Forest"], ["midnight", "Midnight"], ["black", "Black"]] },
+    { k: "accent", g: "Look", t: "Accent colour", o: [["#f5f5f7", "White"], ["#1ed760", "Green"], ["#0a84ff", "Blue"], ["#ffd60a", "Gold"], ["#ff375f", "Pink"]] },
+    { k: "glass", g: "Look", t: "Glass", o: [["frosted", "Frosted"], ["blur", "Live blur (fast TVs)"], ["solid", "Solid"]] },
+    { k: "anim", g: "Look", t: "Animations", o: [["full", "Full"], ["subtle", "Subtle"], ["off", "Off"]] },
+    { k: "tint", g: "Look", t: "Background follows music", o: [[true, "On"], [false, "Off"]] },
+    { k: "corners", g: "Look", t: "Corners", o: [["round", "Rounded"], ["sharp", "Sharp"]] },
+    { k: "clock24", g: "Look", t: "Clock", o: [[true, "24-hour"], [false, "12-hour"]] },
+    { k: "greet", g: "Look", t: "Greeting", o: [[true, "On"], [false, "Off"]] },
+    { k: "market", g: "Panels", t: "Markets", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "weather", g: "Panels", t: "Weather", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "city", g: "Panels", t: "Weather city", o: CITIES.map(function (c) { return [c[0], c[1]]; }) },
+    { k: "np", g: "Panels", t: "Now Playing", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "foot", g: "Panels", t: "Data sources line", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "watch", g: "Panels", t: "Watchlist row", o: [[true, "Show"], [false, "Hide"]] },
+    { k: "bDuty", g: "Panels", t: "Gold & silver: India import duty", o: [[15, "15% (since May 2026)"], [6, "6%"], [0, "None (world price)"]] },
+    { k: "bGst", g: "Panels", t: "Gold & silver: add 3% GST", o: [[false, "No (like MCX)"], [true, "Yes (like jewellers)"]] },
+    { k: "scores", g: "Scores", t: "Score board", o: [["medium", "Medium"], ["large", "Large"], ["small", "Small"], ["off", "Off"]] },
+    { k: "scCricket", g: "Scores", t: "Cricket: international matches", o: [[true, "On"], [false, "Off"]] },
+    { k: "scEpl", g: "Scores", t: "Football: Premier League", o: [[true, "On"], [false, "Off"]] },
+    { k: "scLaliga", g: "Scores", t: "Football: La Liga", o: [[true, "On"], [false, "Off"]] },
+    { k: "scUcl", g: "Scores", t: "Football: Champions League", o: [[true, "On"], [false, "Off"]] },
+    { k: "alerts", g: "Scores", t: "Wicket and goal alerts", o: [["india", "India matches + football"], ["all", "All followed matches"], ["off", "Off"]] },
+    { k: "alertsOver", g: "Scores", t: "Alerts over other apps", o: [[true, "On (corner banner)"], [false, "Off"]] },
+    { k: "lyricsAuto", g: "Music", t: "Lyrics page", o: [[30, "Auto after 30 s idle"], [90, "Auto after 90 s idle"], [0, "Only from Now Playing"]] },
+    { k: "phone", g: "Phone page", t: "Phone page (remote, watchlist, wallpaper)", o: [[true, "On"], [false, "Off"]] }
+  ];
+  var PREFS = {};
+  PREF_DEFS.forEach(function (d) { PREFS[d.k] = d.k === "cols" ? 7 : d.o[0][0]; });
+  (function () { var saved = load("prefs", {}); for (var k in saved) if (PREFS.hasOwnProperty(k)) PREFS[k] = saved[k]; })();
+
+  function applyPrefs() {
+    var b = document.body, root = document.documentElement.style;
+    COLS = PREFS.cols;
+    b.classList.toggle("minimal", isMini());
+    $("grid").style.gridTemplateColumns = "repeat(" + COLS + ", 1fr)";
+    b.classList.toggle("labels-always", PREFS.labels === "always");
+    b.classList.toggle("labels-never", PREFS.labels === "never");
+    b.classList.toggle("ring", !!PREFS.ring);
+    b.classList.toggle("sharp", PREFS.corners === "sharp");
+    b.classList.toggle("blur", PREFS.glass === "blur");
+    b.classList.toggle("solid", PREFS.glass === "solid");
+    ["full", "subtle", "off"].forEach(function (x) { b.classList.toggle("anim-" + x, PREFS.anim === x); });
+    applyTint();
+    ["sunset", "forest", "midnight", "black"].forEach(function (x) { b.classList.toggle("bg-" + x, PREFS.bg === x); });
+    root.setProperty("--zoom", PREFS.zoom);
+    root.setProperty("--accent", PREFS.accent);
+    // Top band: only the panels that are switched on, keeping their relative widths.
+    var cols = [], band = document.querySelector(".band"), sep = document.querySelector(".sep");
+    $("market").style.display = PREFS.market ? "" : "none";
+    $("weather").style.display = PREFS.weather ? "" : "none";
+    $("np").style.display = PREFS.np ? "" : "none";
+    var right = PREFS.weather || PREFS.np;
+    sep.style.display = PREFS.market && right ? "" : "none";
+    if (PREFS.market) cols.push("54fr"); if (PREFS.market && right) cols.push("1px");
+    if (PREFS.weather) cols.push("19fr"); if (PREFS.np) cols.push("26fr");
+    band.style.display = cols.length ? "" : "none";
+    band.style.gridTemplateColumns = cols.join(" ");
+    $("foot").style.display = PREFS.foot && (PREFS.market || PREFS.weather) ? "" : "none";
+    $("wh").style.display = PREFS.watch ? "" : "none";
+    document.querySelector(".wclip").style.display = PREFS.watch ? "" : "none";
+    if (!PREFS.np && sec === "top") sec = "apps";
+    if (!PREFS.watch && sec === "watch") sec = "apps";
+    var miniSec = sec.charAt(0) === "m";
+    if (isMini() && !miniSec) sec = "mfav";
+    if (!isMini() && miniSec) sec = "apps";
+    miniDark = null;
+    tickClock();
+    renderMini();
+    if (typeof SC_LIVE_MS !== "undefined" && SC_LIVE_MS) { renderScoreChip(); refreshScores(); }
+  }
+
+  var setSel = 0;
+  function setRows() {
+    return PREF_DEFS.concat([
+      { k: "__phoneinfo", g: "Phone page", t: "Open on your phone", act: true, v: function () { return server && server.running ? serverUrl() + " · PIN " + server.pin : "Off"; } },
+      { k: "__diag", g: "About", t: "Diagnostics", act: true, v: function () { return "Open"; } },
+      { k: "__reset", g: "", t: "Reset to defaults", act: true }]);
+  }
+  function openSettings() { mode = "settings"; setSel = 0; drawSettings(); }
+  function drawSettings() {
+    var rows = setRows(), lastG = null, h = [];
+    rows.forEach(function (d, i) {
+      if (d.g && d.g !== lastG) { h.push('<div class="sgrp">' + d.g + "</div>"); lastG = d.g; }
+      var v = d.act ? (d.v ? esc(d.v()) : "") : (d.o.filter(function (o) { return o[0] === PREFS[d.k]; })[0] || d.o[0])[1];
+      h.push('<div class="srow' + (d.act ? " act" : "") + (i === setSel ? " sel" : "") + '"><span>' + d.t + '</span><span class="v">' + v + "</span></div>");
+    });
+    overlay('<div class="menu set"><div class="mt">TV Home settings</div><div class="ms">◀ ▶ change · Back closes</div><div class="slist" id="slist">' + h.join("") + "</div></div>");
+    var list = $("slist"), sel = list.querySelector(".srow.sel");
+    if (sel) list.scrollTop = Math.max(0, sel.offsetTop - list.offsetTop - list.clientHeight / 2);
+  }
+  function changeSetting(dir) {
+    var d = setRows()[setSel];
+    if (d.act) {
+      if (d.k === "__diag") { if (dir === 0) openDiag(); else drawSettings(); return; }
+      if (d.k === "__phoneinfo") { drawSettings(); return; }
+      if (dir === 0) { save("prefs", {}); PREF_DEFS.forEach(function (x) { PREFS[x.k] = x.k === "cols" ? 7 : x.o[0][0]; }); applyPrefs(); buildApps(); toast("Settings reset."); }
+      drawSettings(); return;
+    }
+    var i = 0; d.o.forEach(function (o, j) { if (o[0] === PREFS[d.k]) i = j; });
+    i = (i + (dir === 0 ? 1 : dir) + d.o.length) % d.o.length;
+    PREFS[d.k] = d.o[i][0]; save("prefs", PREFS);
+    applyPrefs(); if (d.k === "cols") buildApps();
+    if ((d.k === "bDuty" || d.k === "bGst") && lastQ) { renderQuotes(lastQ); renderStrip(); }
+    if (d.k === "city") { save("lastWxAt", 0); refreshWeather(); }
+    if (d.k === "phone" && NATIVE && TV.setPhonePage) TV.setPhonePage(!!PREFS.phone);
+    if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout)$/.test(d.k)) pushAlertConfig();
+    if (d.k === "mwall" && PREFS.mwall === "custom" && !wallUrl) toast("Upload a photo on the phone page first: " + serverUrl() + "/wallpaper");
+    drawSettings();
+  }
+  function closeSettings() { overlay(""); mode = "nav"; paint(); }
+
+  /* ================= Music-tinted background ================= */
+  var tintArt = null, tintFront = "tintA";
+  function applyTint() {
+    applyMiniTint();
+    var want = PREFS.tint && PREFS.glass !== "solid" && media.has && media.art ? media.art : null;
+    $("tshade").style.display = want ? "" : "none";
+    if (want === tintArt) return;
+    tintArt = want;
+    var back = tintFront === "tintA" ? "tintB" : "tintA";
+    if (want) { $(back).style.backgroundImage = "url(" + want + ")"; $(back).classList.add("on"); }
+    $(tintFront).classList.remove("on");
+    tintFront = back;
+  }
+
+  /* ================= Entry animation ================= */
+  var enterTimer = null;
+  function playEntry() {
+    if (PREFS.anim !== "full") return;
+    var els = document.querySelectorAll(isMini() ? ".mclock, .mbtns, .mchipw, .mfav > .mtile, .mstrip" : "header, .band > *, .foot, .h, .grid > .tile");
+    for (var i = 0; i < els.length && i < 30; i++) els[i].style.setProperty("--i", i);
+    var b = document.body; b.classList.remove("enter"); void b.offsetWidth; b.classList.add("enter");
+    clearTimeout(enterTimer); enterTimer = setTimeout(function () { b.classList.remove("enter"); }, 1400);
+  }
+
+  /* ================= Clock ================= */
+  function tickClock() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    $("time").textContent = PREFS.clock24 ? pad(h) + ":" + pad(m) : ((h % 12) || 12) + ":" + pad(m) + (h < 12 ? " am" : " pm");
+    $("date").textContent = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+    if ($("mtime")) { $("mtime").textContent = $("time").textContent; $("mdate").textContent = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }).replace(",", ""); applyMiniTheme(); }
+    $("greet").innerHTML = PREFS.greet ? (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + ", <b>Tejas</b>" : "";
+  }
+  tickClock(); setInterval(tickClock, 10000);
+  function nseOpen() {
+    var d = new Date(), day = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
+    return day >= 1 && day <= 5 && mins >= 555 && mins < 930;
+  }
+
+  /* ================= Markets (compact) ================= */
+  function pctHtml(now, prev) {
+    if (prev == null || !isFinite(prev) || prev === 0) return '<span class="flat">—</span>';
+    var pct = (now - prev) / prev * 100, cls = pct > 0 ? "up" : pct < 0 ? "down" : "flat";
+    return '<span class="' + cls + '">' + (pct > 0 ? "▲ " : pct < 0 ? "▼ " : "") + fmt(Math.abs(pct), 2) + "%</span>";
+  }
+  function spark(arr, up) {
+    if (!arr || arr.length < 2) return "";
+    var min = Math.min.apply(null, arr), max = Math.max.apply(null, arr), rng = max - min || 1;
+    var pts = arr.map(function (v, i) { return (i / (arr.length - 1) * 100).toFixed(1) + "," + (19 - (v - min) / rng * 17).toFixed(1); }).join(" ");
+    return '<svg viewBox="0 0 100 20" preserveAspectRatio="none"><polyline fill="none" stroke="' + (up ? "#30d158" : "#ff453a") +
+           '" stroke-width="1.4" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>';
+  }
+  function chip(name, unit, price, now, prev, sp) {
+    if (price == null) return '<div class="chip err"><div class="n">' + name + '</div><div class="p">Unavailable</div></div>';
+    return '<div class="chip"><div class="n">' + name + (unit ? "<i>" + unit + "</i>" : "") + '</div><div class="p">' + price +
+           '</div><div class="c">' + pctHtml(now, prev) + "</div>" + spark(sp, prev == null || now >= prev) + "</div>";
+  }
+  // COMEX $/oz x USDINR is the world price. Indian prices (MCX, jewellers) add customs duty
+  // (BCD 10% + AIDC 5% = 15% since May 2026) and, for retail, 3% GST.
+  function bullionMult() { return (1 + (+PREFS.bDuty || 0) / 100) * (PREFS.bGst ? 1.03 : 1); }
+  function renderQuotes(data) {
+    lastQ = data; renderStrip();
+    var fx = data.USDINR || {}, n = data.NIFTY || {}, rate = fx.price, ratePrev = fx.prev != null ? fx.prev : fx.price;
+    var h = [];
+    h.push(chip("Nifty 50", nseOpen() ? "open" : "closed", n.price != null ? fmt(n.price, 2) : null, n.price, n.prev, n.spark));
+    h.push(chip("USD/INR", "", rate != null ? "₹" + fmt(rate, 2) : null, rate, fx.prev, fx.spark));
+    function comm(key, name, unit, factor) {
+      var q = data[key] || {};
+      if (q.price == null || rate == null) return chip(name, unit, null);
+      if (key !== "CRUDE") factor *= bullionMult();
+      var inr = q.price * rate * factor, inrPrev = q.prev != null ? q.prev * ratePrev * factor : null;
+      return chip(name, unit, "₹" + fmt(inr, 0), inr, inrPrev, q.spark);
+    }
+    h.push(comm("GOLD", "Gold", "10 g", 10 / OZ_G));
+    h.push(comm("SILVER", "Silver", "kg", 1000 / OZ_G));
+    h.push(comm("CRUDE", "Crude", "bbl", 1));
+    var d = new Date();
+    setHtml($("market"), h.join("") + '<div class="mkt-meta">' + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "</div>");
+  }
+  window.onQuotes = function (json) { try { renderQuotes(JSON.parse(json)); save("lastQuotesAt", Date.now()); } catch (e) {} };
+  function refreshQuotes() { if (NATIVE) TV.requestQuotes(); else window.onQuotes(JSON.stringify(MOCK.quotes)); }
+
+  /* ================= Weather ================= */
+  var WMO = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle",
+    55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain",
+    67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Showers", 81: "Showers", 82: "Heavy showers",
+    85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm, hail", 99: "Thunderstorm, hail" };
+  function wxIcon(code, day) {
+    var sun = '<circle cx="24" cy="24" r="8" fill="#ffd60a"/><g stroke="#ffd60a" stroke-width="2.4" stroke-linecap="round">' +
+      [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { var r = a * Math.PI / 180;
+        return '<line x1="' + (24 + 12 * Math.cos(r)).toFixed(1) + '" y1="' + (24 + 12 * Math.sin(r)).toFixed(1) + '" x2="' + (24 + 16 * Math.cos(r)).toFixed(1) + '" y2="' + (24 + 16 * Math.sin(r)).toFixed(1) + '"/>'; }).join("") + "</g>";
+    var moon = '<path d="M30 10a14 14 0 1 0 8 25A12 12 0 0 1 30 10z" fill="#e5e5ea"/>';
+    var cloud = function (y, c) { return '<path d="M14 ' + (34 + y) + 'h20a8 8 0 0 0 0-16 11 11 0 0 0-21 3 7 7 0 0 0 1 13z" fill="' + (c || "#d1d1d6") + '"/>'; };
+    var body;
+    if (code <= 1) body = day ? sun : moon;
+    else if (code === 2) body = '<g transform="translate(-6,-6) scale(.8)">' + (day ? sun : moon) + "</g>" + cloud(4);
+    else if (code === 3) body = cloud(0, "#aeaeb2");
+    else if (code === 45 || code === 48) body = '<g stroke="#c7c7cc" stroke-width="3" stroke-linecap="round"><line x1="10" y1="18" x2="38" y2="18"/><line x1="6" y1="25" x2="34" y2="25"/><line x1="12" y1="32" x2="40" y2="32"/></g>';
+    else if (code >= 95) body = cloud(-4, "#8e8e93") + '<path d="M24 32l-5 8h5l-3 7 8-10h-5l3-5z" fill="#ffd60a"/>';
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) body = cloud(-4) + '<g fill="#fff"><circle cx="17" cy="40" r="2"/><circle cx="25" cy="43" r="2"/><circle cx="33" cy="40" r="2"/></g>';
+    else body = cloud(-4, "#aeaeb2") + '<g stroke="#64d2ff" stroke-width="2.4" stroke-linecap="round"><line x1="17" y1="37" x2="15" y2="43"/><line x1="25" y1="37" x2="23" y2="43"/><line x1="33" y1="37" x2="31" y2="43"/></g>';
+    return '<svg class="icon" viewBox="0 0 48 48">' + body + "</svg>";
+  }
+  function aqiBand(v) {
+    if (v <= 50) return ["Good", "#30d158"]; if (v <= 100) return ["Moderate", "#ffd60a"];
+    if (v <= 150) return ["Sensitive groups", "#ff9f0a"]; if (v <= 200) return ["Unhealthy", "#ff453a"];
+    if (v <= 300) return ["Very unhealthy", "#bf5af2"]; return ["Hazardous", "#a2845e"];
+  }
+  var lastWx = load("lastWx", null);
+  function renderWeather(w) {
+    var el = $("weather");
+    if (!w || w.error) {
+      if (lastWx) { renderWeather(lastWx); el.querySelector(".place").textContent = city()[1] + " · last update"; }
+      else el.innerHTML = '<div class="place">' + city()[1] + '</div><div class="info"><div class="cond">Weather unavailable</div></div>';
+      return;
+    }
+    var aq = w.aqi != null && isFinite(w.aqi) ? aqiBand(w.aqi) : null;
+    el.innerHTML = '<div class="place">' + city()[1] + '</div>' + wxIcon(w.code, w.day) +
+      '<div class="temp">' + Math.round(w.temp) + "<sup>°</sup></div>" +
+      '<div class="info"><div class="cond">' + (WMO[w.code] || "—") + '</div><div class="line">H ' + Math.round(w.max) + "° · L " + Math.round(w.min) + "°" +
+      (isFinite(w.rain) ? " · Rain " + Math.round(w.rain) + "%" : "") + "</div>" +
+      (aq ? '<span class="aqi" style="background:' + aq[1] + '">AQI ' + Math.round(w.aqi) + " · " + aq[0] + "</span>" : "") + "</div>";
+    renderStrip();
+  }
+  window.onWeather = function (json) {
+    try { var w = JSON.parse(json); if (!w.error) { lastWx = w; save("lastWx", w); save("lastWxAt", Date.now()); } renderWeather(w); } catch (e) {}
+  };
+  function refreshWeather() { if (NATIVE) TV.requestWeather(city()[2] + "," + city()[3]); else window.onWeather(JSON.stringify(MOCK.weather)); }
+  if (lastWx) renderWeather(lastWx);
+
+  /* ================= Now Playing ================= */
+  var media = { granted: false, has: false }, mediaAt = 0;
+  var ICON = {
+    prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+    next: '<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" fill="#1ed760"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h8V3z"/></svg>',
+    lyrics: '<svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zM4 10h16v2H4zM4 15h10v2H4z"/></svg>'
+  };
+  function isSpot() { return !!media.pkg && media.pkg.indexOf("com.spotify") === 0; }
+  function npControls() { return media.has ? (isSpot() ? ["prev", "toggle", "next", "lyrics"] : ["prev", "toggle", "next"]) : ["open"]; }
+  function srcName(pkg) {
+    if (!pkg) return "Spotify"; if (pkg.indexOf("com.spotify") === 0) return "Spotify";
+    if (pkg.indexOf("youtube") >= 0) return "YouTube"; return "Now playing";
+  }
+  function renderMedia() {
+    var el = $("np"), ctl = npControls(), sel = Math.min(pos.top, ctl.length - 1);
+    var btn = function (c, i) {
+      var cls = "b" + (i === sel ? " sel" : "");
+      if (c === "open") return '<div class="' + cls + ' wide">Open Spotify</div>';
+      return '<div class="' + cls + '">' + (c === "toggle" ? (media.playing ? ICON.pause : ICON.play) : ICON[c]) + "</div>";
+    };
+    var art = media.art ? ' style="background-image:url(' + media.art + ')"' : "";
+    if (media.has) {
+      el.innerHTML = '<div class="art"' + art + ">" + (media.art ? "" : ICON.note) + '</div><div class="meta"><div class="src">' +
+        esc(srcName(media.pkg)) + (media.playing ? " · playing" : " · paused") + '</div><div class="ttl">' + esc(media.title || "Unknown title") +
+        '</div><div class="art2">' + esc(media.artist || "") + '</div><div class="bar"><i id="npbar"></i></div><div class="ctl">' +
+        ctl.map(btn).join("") + "</div></div>";
+    } else {
+      el.innerHTML = '<div class="art">' + ICON.note + '</div><div class="meta"><div class="src">Spotify</div><div class="ttl">Nothing playing</div>' +
+        '<div class="ctl">' + ctl.map(btn).join("") + "</div>" +
+        (media.granted ? "" : '<div class="hint">Song info needs a one-time permission (allow_listener)</div>') + "</div>";
+    }
+    el.classList.toggle("focus", sec === "top" && mode === "nav");
+    tickBar();
+    if (isMini()) { renderMiniNp(); renderStrip(); paintMini(); }
+  }
+  function tickBar() {
+    if (!media.dur) return;
+    var p = media.pos + (media.playing ? (Date.now() - mediaAt) * (media.speed || 1) : 0), w = Math.max(0, Math.min(100, p / media.dur * 100)).toFixed(1) + "%";
+    var mb = $("mnpbar"); if (mb) mb.style.width = w;
+    var b = $("npbar"); if (!b) return;
+    b.style.width = w;
+  }
+  setInterval(tickBar, 1000);
+  window.onMedia = function (json) {
+    try {
+      var m = JSON.parse(json);
+      if (m.has && !m.art && media.art && m.title === media.title) m.art = media.art;
+      media = m; mediaAt = Date.now();
+      lyricsForMedia(); applyTint();
+      if (pos.top > npControls().length - 1) pos.top = npControls().length > 1 ? 1 : 0;
+      renderMedia();
+    } catch (e) {}
+  };
+  function npPress() {
+    var c = npControls()[Math.min(pos.top, npControls().length - 1)];
+    if (c === "open") { if (NATIVE) TV.openMusicApp(); return; }
+    if (c === "lyrics") { openLyrics(); return; }
+    if (NATIVE) TV.mediaCommand(c);
+    else if (c === "toggle") { media.playing = !media.playing; renderMedia(); }
+  }
+
+  /* ================= Apps ================= */
+  var apps = [], allApps = [];
+  function bump(pkg) { var u = load("usage", {}); u[pkg] = (u[pkg] || 0) + 1; save("usage", u); }
+  function isSpecial(a) { return a.pkg.indexOf("__") === 0; }
+  function realCount() { var n = 0; apps.forEach(function (a) { if (!isSpecial(a)) n++; }); return n; }
+  function tileHtml(a) {
+    var art = a.banner ? '<img class="banner" src="' + a.banner + '">' : a.icon ? '<img class="icon" src="' + a.icon + '">' : '<span class="glyph">' + (a.glyph || "▢") + "</span>";
+    var bg = a.banner ? "" : ' style="background:' + (a.bg || "#1c1c22") + '"';
+    return '<div class="tile"><div class="art"' + bg + ">" + art + '</div><div class="label">' + esc(a.label) + "</div></div>";
+  }
+  function buildApps() {
+    var hidden = load("hidden", []), order = load("order", null), u = load("usage", {});
+    var list = allApps.filter(function (a) { return hidden.indexOf(a.pkg) < 0; });
+    if (order) list.sort(function (a, b) {
+      var ia = order.indexOf(a.pkg), ib = order.indexOf(b.pkg);
+      if (ia < 0 && ib < 0) return a.label.localeCompare(b.label);
+      if (ia < 0) return 1; if (ib < 0) return -1; return ia - ib;
+    });
+    else list.sort(function (a, b) { return (u[b.pkg] || 0) - (u[a.pkg] || 0) || a.label.localeCompare(b.label); });
+    var homes = [];
+    try { homes = NATIVE ? JSON.parse(TV.getOtherHomes()) : MOCK.homes; } catch (e) {}
+    homes.forEach(function (h) {
+      list.push({ pkg: "__home", home: h, label: homes.length > 1 ? "Stock Home · " + h.label : "Stock Home", glyph: "⌂", bg: "linear-gradient(135deg,#2b4a7a,#16243d)" });
+    });
+    var nHidden = allApps.filter(function (a) { return hidden.indexOf(a.pkg) >= 0; }).length;
+    if (nHidden) list.push({ pkg: "__hidden", label: "Hidden Apps (" + nHidden + ")", glyph: "◌", bg: "linear-gradient(135deg,#34343c,#1b1b21)" });
+    list.push({ pkg: "__tvhset", label: "TV Home Settings", glyph: "✦", bg: "linear-gradient(135deg,#4a3a6a,#1f1a2e)" });
+    list.push({ pkg: "__settings", label: "Settings", glyph: "⚙", bg: "linear-gradient(135deg,#3a3a44,#1f1f26)" });
+    apps = list;
+    $("grid").innerHTML = apps.map(tileHtml).join("");
+    pos.apps = Math.min(pos.apps, apps.length - 1);
+    if (isMini()) { renderFavs(); if (mode === "all") drawAll(); }
+    paint();
+  }
+  window.onApps = function (json) { try { allApps = JSON.parse(json); save("appsCache", allApps); if (mode === "nav" || mode === "menu" || mode === "settings") buildApps(); } catch (e) {} };
+  function tiles() { return $("grid").children; }
+  function openApp() { launchApp(apps[pos.apps]); }
+  function launchApp(a) {
+    if (!a) return;
+    if (a.pkg === "__settings") { if (NATIVE) TV.openSettings(); return; }
+    if (a.pkg === "__home") { if (NATIVE) TV.launchHome(a.home.pkg, a.home.cls); return; }
+    if (a.pkg === "__hidden") { openHidden(); return; }
+    if (a.pkg === "__tvhset") { openSettings(); return; }
+    bump(a.pkg); addRecent(a.pkg); if (NATIVE) TV.launch(a.pkg);
+  }
+
+  /* ================= Watchlist ================= */
+  var watch = [], server = null;
+  var SVC = { "Netflix": ["#e50914", "#5c0307", "netflix"], "JioHotstar": ["#2a40ff", "#0b1170", "hotstar"], "Prime Video": ["#1aa3e8", "#0b3a5c", "prime"],
+    "YouTube": ["#ff2d55", "#5c0a1c", "youtube"], "Zee5": ["#8e3ad6", "#2f0f4d", "zee"], "SonyLIV": ["#606066", "#1c1c20", "sony"], "Other": ["#4a4a55", "#1c1c22", ""] };
+  function wcardHtml(w) {
+    var s = SVC[w.service] || SVC.Other;
+    var style = w.poster ? 'style="background-image:url(' + esc(w.poster) + ')"' : 'style="background:linear-gradient(160deg,' + s[0] + "," + s[1] + ')"';
+    return '<div class="wcard"><div class="poster' + (w.poster ? " img" : "") + '" ' + style + '><div class="tt">' + esc(w.title) +
+      '</div><div class="sv">' + esc(w.service) + '</div></div><div class="label">' + esc(w.title) + "<small>" + esc(w.service) + "</small></div></div>";
+  }
+  function renderWatch() {
+    var row = $("wrow");
+    if (!watch.length) {
+      row.innerHTML = '<div class="wempty">Add movies and shows from your phone: open <b>' + esc(serverUrl()) +
+        "</b> in its browser and enter PIN <b>" + esc(server ? server.pin : "…") + "</b>.</div>";
+    } else row.innerHTML = watch.map(wcardHtml).join("");
+    pos.watch = Math.max(0, Math.min(pos.watch, watch.length - 1));
+    if (sec === "watch" && !watch.length) sec = "apps";
+    renderServerInfo(); paint();
+  }
+  function serverUrl() { return server && server.ip ? "http://" + server.ip + ":" + server.port : "http://<TV IP>:8765"; }
+  function renderServerInfo() {
+    $("winfo").innerHTML = server ? "Add from phone: <b>" + esc(serverUrl()) + "</b> · PIN <b>" + esc(server.pin) + "</b>" : "";
+  }
+  window.onWatchlist = function (json) { try { watch = JSON.parse(json); if (mode !== "move") renderWatch(); if (isMini()) { renderCw(); paintMini(); } } catch (e) {} };
+  window.onServerInfo = function (json) { try { server = JSON.parse(json); renderServerInfo(); if (!watch.length) renderWatch(); if (mode === "settings") drawSettings(); } catch (e) { report("serverInfo", e); } };
+  function saveWatch() { if (NATIVE) TV.watchSave(JSON.stringify(watch)); else save("mockWatch", watch); }
+  function wcards() { return $("wrow").querySelectorAll(".wcard"); }
+  function openWatch() {
+    var w = watch[pos.watch]; if (!w) return;
+    var key = (SVC[w.service] || SVC.Other)[2], pkg = "";
+    if (key) allApps.forEach(function (a) { if (!pkg && a.label.toLowerCase().indexOf(key) >= 0) pkg = a.pkg; });
+    if (NATIVE) TV.openTitle(w.title, pkg); else toast("Search: " + w.title);
+  }
+
+  /* ================= Continue Watching drawer ================= */
+  var drawerItems = [], drawerSel = 0, wn = { supported: true, granted: false, items: [] };
+  function addRecent(pkg) {
+    var r = load("recent", []).filter(function (p) { return p !== pkg; });
+    r.unshift(pkg); save("recent", r.slice(0, 8));
+  }
+  function appByPkg(pkg) { for (var i = 0; i < allApps.length; i++) if (allApps[i].pkg === pkg) return allApps[i]; return null; }
+  function ago(t) {
+    if (!t) return ""; var m = Math.round((Date.now() - t) / 60000);
+    return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
+  }
+  function openDrawer() {
+    mode = "drawer"; drawerSel = 0;
+    if (NATIVE) TV.requestWatchNext(); else window.onWatchNext(JSON.stringify(MOCK.watchNext));
+    var dr = $("drawer"); dr.classList.add("enter");
+    drawDrawer();
+    dr.classList.add("show"); $("dshade").classList.add("show");
+    setTimeout(function () { dr.classList.remove("enter"); }, 700);
+  }
+  function closeDrawer() {
+    mode = "nav"; $("drawer").classList.remove("show"); $("dshade").classList.remove("show"); paint();
+  }
+  window.onWatchNext = function (json) {
+    try { wn = JSON.parse(json); } catch (e) { return; }
+    if (mode === "drawer") drawDrawer();
+    if (isMini()) { if (cwOpen) renderCw(); else renderChip(); renderMiniNp(); paintMini(); }
+  };
+  function drawDrawer() {
+    var items = [], h = [];
+    function group(t) { h.push('<div class="dg">' + t + "</div>"); }
+    function row(it, th, title, sub) {
+      var i = items.length; items.push(it);
+      h.push('<div class="di' + (i === drawerSel ? " sel" : "") + '"><div class="th"' + th + "</div>" +
+        '<div class="tx"><b>' + esc(title) + "</b><span>" + esc(sub || "") + "</span></div></div>");
+    }
+    // 1) The TV's Watch Next row (other apps' Continue Watching).
+    group("Continue watching");
+    if (!wn.supported) h.push('<div class="dnote">Needs Android TV 8 or later.</div>');
+    else if (!wn.granted) {
+      row({ t: "grant" }, '>🔓', "Show your apps' progress here", "OK asks for TV listings access");
+      h.push('<div class="dnote">If no prompt appears, run once from a PC:<br><code>adb shell pm grant com.tejas.tvhome android.permission.READ_TV_LISTINGS</code></div>');
+    } else if (!wn.items.length) h.push('<div class="dnote">Nothing here yet. Only apps that share their progress with Android TV show up; Google TV\'s own row is private to Google.</div>');
+    else wn.items.forEach(function (w) {
+      var app = appByPkg(w.pkg);
+      var th = (w.poster ? ' style="background-image:url(' + esc(w.poster) + ')">' : ">" + (app && app.icon ? '<img class="icon" src="' + app.icon + '">' : "▶")) +
+        (w.progress ? '<i class="pg" style="width:' + Math.round(w.progress * 100) + '%"></i>' : "");
+      row({ t: "wn", id: w.id }, th, w.title, [w.sub, app ? app.label : "", ago(w.when)].filter(Boolean).join(" · "));
+    });
+    // 2) Watchlist.
+    if (watch.length) {
+      group("Your watchlist");
+      watch.forEach(function (w, i) {
+        var s = SVC[w.service] || SVC.Other;
+        var th = w.poster ? ' style="background-image:url(' + esc(w.poster) + ')">' : ' style="background:linear-gradient(160deg,' + s[0] + "," + s[1] + ')">';
+        row({ t: "watch", i: i }, th, w.title, w.service);
+      });
+    }
+    // 3) Apps opened recently from TV Home.
+    var rec = load("recent", []).map(appByPkg).filter(Boolean).slice(0, 6);
+    if (rec.length) {
+      group("Recently opened");
+      rec.forEach(function (a) {
+        var th = a.banner ? ' style="background-image:url(' + a.banner + ')">' :
+          ' style="background:' + (a.bg || "#26262e") + '">' + (a.icon ? '<img class="icon" src="' + a.icon + '">' : esc(a.glyph || a.label[0]));
+        row({ t: "app", pkg: a.pkg }, th, a.label, "App");
+      });
+    }
+    drawerItems = items; drawerSel = Math.min(drawerSel, Math.max(0, items.length - 1));
+    $("drawer").innerHTML = '<div class="dt">Continue Watching</div><div class="dsub">▲ ▼ choose · OK open · ▶ or Back closes</div><div class="dlist" id="dlist">' + h.join("") + "</div>";
+    var list = $("dlist"), sel = list.querySelector(".di.sel"), dr = $("drawer");
+    if (sel) {
+      var y = sel.offsetTop - dr.clientHeight * 0.45;
+      list.style.transform = "translateY(" + (-Math.max(0, y)) + "px)";
+    }
+  }
+  function drawerChoose() {
+    var it = drawerItems[drawerSel]; if (!it) return;
+    if (it.t === "grant") { if (NATIVE) TV.requestTvListingsPermission(); return; }
+    closeDrawer();
+    if (it.t === "wn") { if (NATIVE) TV.openWatchNext(it.id); }
+    else if (it.t === "watch") { pos.watch = it.i; openWatch(); }
+    else if (it.t === "app") { bump(it.pkg); addRecent(it.pkg); if (NATIVE) TV.launch(it.pkg); }
+  }
+
+  /* ================= Lyrics ================= */
+  var lyr = { key: null, lines: null, plain: null, none: false, pending: false }, lyrTimer = null, lastKeyAt = Date.now();
+  function mediaKey() { return (media.title || "") + "|" + (media.artist || ""); }
+  function lyricsForMedia() {
+    if (!media.has || !isSpot() || !media.title) return;
+    var key = mediaKey();
+    if (lyr.key === key) return;
+    lyr = { key: key, lines: null, plain: null, none: false, pending: true };
+    if (NATIVE) TV.requestLyrics(media.title, media.artist || "", media.album || "", media.dur || 0);
+    else window.onLyrics(JSON.stringify(MOCK.lyrics));
+    if (mode === "lyrics") drawLyrics();
+  }
+  function parseLrc(txt) {
+    var out = [];
+    txt.split(/\r?\n/).forEach(function (line) {
+      var re = /\[(\d+):(\d+(?:\.\d+)?)\]/g, m, times = [], last = 0;
+      while ((m = re.exec(line))) { times.push((+m[1] * 60 + +m[2]) * 1000); last = re.lastIndex; }
+      var text = line.slice(last).trim();
+      times.forEach(function (t) { out.push({ t: t, text: text }); });
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+  window.onLyrics = function (json) {
+    try {
+      var r = JSON.parse(json);
+      if (r.key !== mediaKey()) return; // a newer song is playing
+      lyr.pending = false;
+      if (r.synced) lyr.lines = parseLrc(r.synced);
+      else if (r.plain) lyr.plain = r.plain.split(/\r?\n/);
+      else lyr.none = true;
+      if (mode === "lyrics") drawLyrics();
+    } catch (e) {}
+  };
+  function mediaPos() { return media.pos + (media.playing ? (Date.now() - mediaAt) * (media.speed || 1) : 0); }
+  function openLyrics() {
+    if (mode === "menu" || mode === "move") return;
+    overlay(""); if (mode === "drawer") closeDrawer();
+    mode = "lyrics"; $("lyrics").classList.add("show");
+    drawLyrics(); clearInterval(lyrTimer); lyrTimer = setInterval(tickLyrics, 250);
+  }
+  function closeLyrics() {
+    mode = "nav"; $("lyrics").classList.remove("show"); clearInterval(lyrTimer); lyrTimer = null; lastKeyAt = Date.now(); paint();
+  }
+  var lyrDrawnKey = null, lyrCur = -1;
+  function drawLyrics() {
+    var art = media.art ? "url(" + media.art + ")" : "none";
+    $("lbg").style.backgroundImage = art; $("lart").style.backgroundImage = art;
+    $("lttl").textContent = media.title || ""; $("lartist").textContent = media.artist || "";
+    var win = $("lwin"), msg = $("lmsg");
+    msg.textContent = lyr.pending ? "Finding lyrics…" : (!lyr.lines && !lyr.plain) ? "No lyrics found for this song" : "";
+    if (lyr.lines) {
+      win.innerHTML = '<div class="lines" id="lines">' + lyr.lines.map(function (l) { return '<div class="ln">' + (esc(l.text) || "♪") + "</div>"; }).join("") + "</div>";
+    } else if (lyr.plain) {
+      win.innerHTML = '<div class="lines plain" id="lines">' + lyr.plain.map(function (l) { return '<div class="ln">' + (esc(l) || "&nbsp;") + "</div>"; }).join("") + "</div>";
+    } else win.innerHTML = "";
+    lyrDrawnKey = lyr.key; lyrCur = -1; tickLyrics();
+  }
+  function tickLyrics() {
+    if (mode !== "lyrics") return;
+    if (!media.has) { closeLyrics(); return; }
+    if (lyrDrawnKey !== lyr.key) { drawLyrics(); return; }
+    var p = mediaPos();
+    if (media.dur) $("lbar").style.width = Math.max(0, Math.min(100, p / media.dur * 100)).toFixed(1) + "%";
+    var box = $("lines"); if (!box) return;
+    var rows = box.children, cur;
+    if (lyr.lines) {
+      cur = -1; for (var i = 0; i < lyr.lines.length && lyr.lines[i].t <= p + 300; i++) cur = i;
+    } else cur = media.dur ? Math.floor(Math.min(0.999, p / media.dur) * rows.length) : 0;
+    if (lyr.lines) {
+      if (cur !== lyrCur && rows[lyrCur] && rows[lyrCur].__k) { rows[lyrCur].innerHTML = esc(lyr.lines[lyrCur].text) || "♪"; rows[lyrCur].__k = 0; }
+      var lf = lyricFrac(250);
+      if (lf && lf.i === cur && rows[cur] && lf.text) {
+        if (!rows[cur].__k) { rows[cur].innerHTML = karaoke(lf.text, lyricFrac(0).f); rows[cur].__k = 1; }
+        else { var ku = rows[cur].querySelector("u"); if (ku) ku.style.clipPath = clipFor(lf.f); }
+      }
+    }
+    if (cur === lyrCur) return;
+    lyrCur = cur;
+    for (var j = 0; j < rows.length; j++) {
+      rows[j].classList.toggle("cur", lyr.lines && j === cur);
+      rows[j].classList.toggle("past", lyr.lines && j < cur);
+    }
+    var target = rows[Math.max(0, cur)];
+    var y = target ? target.offsetTop + target.offsetHeight / 2 : 0;
+    box.style.transform = "translateY(" + (-y) + "px)";
+  }
+  // Auto-open: Spotify playing, nothing else playing, home idle for the chosen time.
+  setInterval(function () {
+    var wait = PREFS.lyricsAuto * 1000;
+    if (!wait || mode !== "nav" || !media.has || !media.playing || !isSpot() || media.otherPlaying) return;
+    if (!(lyr.lines || lyr.plain) || lyr.key !== mediaKey()) return;
+    if (Date.now() - lastKeyAt >= wait) openLyrics();
+  }, 5000);
+
+  /* ================= Focus & navigation ================= */
+  var sec = "apps", mode = "nav"; // nav | menu | move | hidden | settings
+  var pos = { apps: 0, watch: 0, top: 1, mfav: 0, mcw: 0, mbtn: 0, mchip: 0, mside: 0 };
+  var menuSel = 0, menuItems = [], menuFor = null, hiddenSel = 0;
+
+  function paint() {
+    if (isMini()) { paintMini(); return; }
+    var t = tiles(), w = wcards();
+    for (var i = 0; i < t.length; i++) { t[i].classList.toggle("focus", sec === "apps" && i === pos.apps); t[i].classList.toggle("moving", mode === "move" && sec === "apps" && i === pos.apps); }
+    for (var j = 0; j < w.length; j++) { w[j].classList.toggle("focus", sec === "watch" && j === pos.watch); w[j].classList.toggle("moving", mode === "move" && sec === "watch" && j === pos.watch); }
+    renderMediaFocus();
+    var el = sec === "apps" ? t[pos.apps] : sec === "watch" ? w[pos.watch] : null;
+    scrollTo(el);
+  }
+  function renderMediaFocus() {
+    var el = $("np"); el.classList.toggle("focus", sec === "top");
+    var b = el.querySelectorAll(".b"), sel = Math.min(pos.top, b.length - 1);
+    for (var i = 0; i < b.length; i++) b[i].classList.toggle("sel", i === sel);
+  }
+  var scrollY = 0, rowX = 0;
+  function scrollTo(el) {
+    var lower = $("lower"), sc = $("scroll");
+    if (!el) { scrollY = 0; sc.style.transform = "translateY(0)"; return; }
+    var lr = lower.getBoundingClientRect(), er = el.getBoundingClientRect(), padTop = lr.height * 0.10, padBot = lr.height * 0.10;
+    var top = er.top - lr.top + scrollY, bot = top + er.height;
+    if (el === tiles()[0] || (sec === "apps" && pos.apps < COLS)) scrollY = 0;
+    else if (top - scrollY < padTop) scrollY = Math.max(0, top - padTop);
+    else if (bot - scrollY > lr.height - padBot) scrollY = bot - lr.height + padBot;
+    scrollY = Math.max(0, Math.min(scrollY, sc.scrollHeight - lr.height));
+    sc.style.transform = "translateY(" + (-scrollY) + "px)";
+    lower.classList.toggle("scrolled", scrollY > 0);
+    if (sec === "watch") {
+      var row = $("wrow"), cw = el.offsetWidth + parseFloat(getComputedStyle(row).columnGap || getComputedStyle(row).gap || 0);
+      var visible = Math.floor((lr.width * 0.9) / cw), first = Math.max(0, pos.watch - visible + 2);
+      rowX = first * cw; row.style.transform = "translateX(" + (-rowX) + "px)";
+    }
+  }
+
+  function navApps(d) {
+    var n = apps.length, p = pos.apps;
+    if (d === "R") { if (p + 1 < n) pos.apps++; }
+    else if (d === "L") { if (p % COLS === 0) openDrawer(); else pos.apps--; }
+    else if (d === "U") { if (p - COLS >= 0) pos.apps -= COLS; else if (PREFS.np) { sec = "top"; } }
+    else if (d === "D") {
+      if (p + COLS < n) pos.apps += COLS;
+      else if (Math.floor(p / COLS) < Math.floor((n - 1) / COLS)) pos.apps = n - 1;
+      else if (watch.length && PREFS.watch) { sec = "watch"; pos.watch = Math.min(p % COLS, watch.length - 1); }
+    }
+  }
+  function navWatch(d) {
+    if (d === "R") { if (pos.watch + 1 < watch.length) pos.watch++; }
+    else if (d === "L") { if (pos.watch > 0) pos.watch--; else openDrawer(); }
+    else if (d === "U") {
+      var n = apps.length, lastRowStart = Math.floor((n - 1) / COLS) * COLS;
+      sec = "apps"; pos.apps = Math.min(lastRowStart + Math.min(pos.watch, COLS - 1), n - 1);
+    }
+  }
+  function navTop(d) {
+    var n = npControls().length;
+    if (d === "R") pos.top = Math.min(n - 1, pos.top + 1);
+    else if (d === "L") pos.top = Math.max(0, pos.top - 1);
+    else if (d === "D") sec = "apps";
+  }
+
+  /* ---- menu ---- */
+  function overlay(html) {
+    var o = $("overlay"), wasShown = o.className === "show";
+    o.innerHTML = html; o.className = html ? "show" : "";
+    // Pop in only when the panel first appears, not on every redraw while it's open.
+    if (html && !wasShown && o.firstChild && o.firstChild.classList) o.firstChild.classList.add("pop");
+  }
+  function openMenu() {
+    if (mode === "all") {
+      var x = apps[allSel]; if (!x || isSpecial(x)) return;
+      menuFor = { sec: "all", label: x.label, app: x, ret: "all" };
+      menuItems = [{ id: "fav", t: isFav(x) ? "Remove from favourites" : "Add to favourites" }, { id: "hide", t: "Hide from Home" }, { id: "cancel", t: "Cancel" }];
+    } else if (sec === "mfav") {
+      var f = favApps[pos.mfav]; if (!f) return;
+      menuFor = { sec: "mfav", label: f.label, app: f };
+      menuItems = [{ id: "move", t: "Move" }, { id: "fav", t: "Remove from favourites" }, { id: "cancel", t: "Cancel" }];
+    } else if (sec === "mstrip") {
+      menuFor = { sec: "mstrip", label: "Info strip" };
+      menuItems = [{ id: "hidestrip", t: "Hide the info strip" }, { id: "cancel", t: "Cancel" }];
+    } else if (sec === "apps") {
+      var a = apps[pos.apps]; if (!a || isSpecial(a)) return;
+      menuFor = { sec: "apps", label: a.label };
+      menuItems = [{ id: "move", t: "Move" }, { id: "hide", t: "Hide from Home" }, { id: "cancel", t: "Cancel" }];
+    } else if (sec === "watch") {
+      var w = watch[pos.watch]; if (!w) return;
+      menuFor = { sec: "watch", label: w.title };
+      menuItems = [{ id: "move", t: "Move" }, { id: "watched", t: "Mark watched" }, { id: "cancel", t: "Cancel" }];
+    } else return;
+    mode = "menu"; menuSel = 0; drawMenu();
+  }
+  function drawMenu() {
+    overlay('<div class="menu"><div class="mt">' + esc(menuFor.label) + "</div>" + menuItems.map(function (m, i) {
+      return '<div class="opt' + (i === menuSel ? " sel" : "") + '">' + m.t + "</div>"; }).join("") + "</div>");
+  }
+  function menuChoose() {
+    var id = menuItems[menuSel].id; overlay(""); mode = "nav";
+    if (menuFor.sec === "inputs") { var inp = menuItems[menuSel].inp; if (inp && NATIVE) TV.openTvInput(inp.id); paint(); return; }
+    if (menuFor.sec === "all" || menuFor.sec === "mfav" || menuFor.sec === "mstrip") {
+      var ma = menuFor.app;
+      if (id === "fav") toggleFav(ma);
+      else if (id === "hide") {
+        var hh = load("hidden", []); if (hh.indexOf(ma.pkg) < 0) hh.push(ma.pkg); save("hidden", hh);
+        buildApps(); toast(ma.label + " hidden. Find it under Hidden Apps in All apps.");
+      } else if (id === "move") { mode = "move"; toast("Use ◀ ▶ to move " + ma.label + ". Press OK to drop.", true); }
+      else if (id === "hidestrip") { PREFS.mstrip = false; save("prefs", PREFS); applyPrefs(); toast("Strip hidden. Turn it back on in TV Home settings."); }
+      if (menuFor.ret === "all") { mode = "all"; drawAll(); return; }
+      paint(); return;
+    }
+    if (id === "move") { mode = "move"; toast("Use the arrows to move " + menuFor.label + ". Press OK to drop.", true); }
+    else if (id === "hide") {
+      var a = apps[pos.apps], h = load("hidden", []); if (h.indexOf(a.pkg) < 0) h.push(a.pkg); save("hidden", h);
+      buildApps(); toast(a.label + " hidden. Find it under Hidden Apps.");
+    } else if (id === "watched") {
+      var w = watch.splice(pos.watch, 1)[0]; saveWatch(); renderWatch(); toast(w.title + " removed from Watchlist.");
+    }
+    paint();
+  }
+
+  /* ---- move ---- */
+  function moveApps(d) {
+    var t = pos.apps + (d === "R" ? 1 : d === "L" ? -1 : d === "D" ? COLS : -COLS);
+    t = Math.max(0, Math.min(realCount() - 1, t)); if (t === pos.apps) return;
+    var item = apps.splice(pos.apps, 1)[0]; apps.splice(t, 0, item);
+    var grid = $("grid"), node = tiles()[pos.apps]; grid.removeChild(node); grid.insertBefore(node, tiles()[t] || null);
+    pos.apps = t;
+  }
+  function moveWatch(d) {
+    var t = pos.watch + (d === "R" ? 1 : d === "L" ? -1 : 0);
+    t = Math.max(0, Math.min(watch.length - 1, t)); if (t === pos.watch) return;
+    var item = watch.splice(pos.watch, 1)[0]; watch.splice(t, 0, item);
+    var row = $("wrow"), node = wcards()[pos.watch]; row.removeChild(node); row.insertBefore(node, wcards()[t] || null);
+    pos.watch = t;
+  }
+  function endMove() {
+    mode = "nav";
+    if (sec === "mfav") saveFavs();
+    else if (sec === "apps") save("order", apps.filter(function (a) { return !isSpecial(a); }).map(function (a) { return a.pkg; }));
+    else if (sec === "watch") saveWatch();
+    toast(""); paint();
+  }
+
+  /* ---- hidden apps ---- */
+  function hiddenList() { var h = load("hidden", []); return allApps.filter(function (a) { return h.indexOf(a.pkg) >= 0; }); }
+  function openHidden() { mode = "hidden"; hiddenSel = 0; drawHidden(); }
+  function drawHidden() {
+    var l = hiddenList(); if (!l.length) { closeHidden(); return; }
+    hiddenSel = Math.min(hiddenSel, l.length - 1);
+    overlay('<div class="menu"><div class="mt">Hidden apps</div><div class="ms">OK shows the app on Home again</div>' +
+      l.map(function (a, i) { return '<div class="opt' + (i === hiddenSel ? " sel" : "") + '">' + esc(a.label) + "</div>"; }).join("") + "</div>");
+  }
+  function unhide() {
+    var a = hiddenList()[hiddenSel]; if (!a) return;
+    save("hidden", load("hidden", []).filter(function (p) { return p !== a.pkg; })); drawHidden();
+  }
+  function closeHidden() { overlay(""); mode = "nav"; buildApps(); }
+
+  var toastTimer;
+  function toast(msg, sticky) {
+    var t = $("toast"); clearTimeout(toastTimer);
+    t.textContent = msg; t.className = msg ? "show" : "";
+    if (msg && !sticky) toastTimer = setTimeout(function () { t.className = ""; }, 3500);
+  }
+
+  /* ---- one entry point for every remote action: L R U D OK LONG BACK ---- */
+  function act(k) {
+    perfKey();
+    if (mode === "ambient") { closeAmb(); return; }
+    if (mode === "diag") {
+      var dl = $("slist");
+      if (k === "U" && dl) dl.scrollTop -= dl.clientHeight * .4;
+      else if (k === "D" && dl) dl.scrollTop += dl.clientHeight * .4;
+      else if (k === "OK") { if (NATIVE) TV.clearDiagnostics(); perf.maxKey = 0; drawDiag(); }
+      else if (k === "BACK" || k === "LONG") { mode = "settings"; drawSettings(); }
+      return;
+    }
+    if (mode === "menu") {
+      if (k === "U") menuSel = Math.max(0, menuSel - 1);
+      else if (k === "D") menuSel = Math.min(menuItems.length - 1, menuSel + 1);
+      else if (k === "OK") { menuChoose(); return; }
+      else if (k === "BACK") { overlay(""); mode = menuFor && menuFor.ret === "all" ? "all" : "nav"; paint(); return; }
+      drawMenu(); return;
+    }
+    lastKeyAt = Date.now();
+    if (mode === "lyrics") {
+      if (k === "L") { if (NATIVE) TV.mediaCommand("prev"); }
+      else if (k === "R") { if (NATIVE) TV.mediaCommand("next"); }
+      else if (k === "OK") { if (NATIVE) TV.mediaCommand("toggle"); else { media.playing = !media.playing; } }
+      else if (k === "BACK" || k === "LONG") closeLyrics();
+      return;
+    }
+    if (mode === "drawer") {
+      var nd = drawerItems.length;
+      if (k === "U") { drawerSel = Math.max(0, drawerSel - 1); drawDrawer(); }
+      else if (k === "D") { drawerSel = Math.min(nd - 1, drawerSel + 1); drawDrawer(); }
+      else if (k === "OK") drawerChoose();
+      else if (k === "R" || k === "BACK" || k === "LONG") closeDrawer();
+      return;
+    }
+    if (mode === "settings") {
+      var nRows = setRows().length;
+      if (k === "U") { setSel = Math.max(0, setSel - 1); drawSettings(); }
+      else if (k === "D") { setSel = Math.min(nRows - 1, setSel + 1); drawSettings(); }
+      else if (k === "L") changeSetting(-1);
+      else if (k === "R") changeSetting(1);
+      else if (k === "OK") changeSetting(0);
+      else if (k === "BACK" || k === "LONG") closeSettings();
+      return;
+    }
+    if (mode === "hidden") {
+      if (k === "U") { hiddenSel = Math.max(0, hiddenSel - 1); drawHidden(); }
+      else if (k === "D") { hiddenSel++; drawHidden(); }
+      else if (k === "OK") unhide();
+      else if (k === "BACK") closeHidden();
+      return;
+    }
+    if (mode === "move") {
+      if (k === "OK" || k === "BACK" || k === "LONG") { endMove(); return; }
+      if (sec === "mfav") moveFav(k); else if (sec === "apps") moveApps(k); else moveWatch(k);
+      paint(); return;
+    }
+    if (mode === "all") {
+      if (k === "OK") { var aa = apps[allSel]; closeSheet(); launchApp(aa); }
+      else if (k === "LONG") openMenu();
+      else if (k === "BACK") closeSheet();
+      else allNav(k);
+      return;
+    }
+    if (mode === "search") {
+      if (k === "OK") searchOk();
+      else if (k === "BACK") closeSheet();
+      else if (k !== "LONG") searchNav(k);
+      return;
+    }
+    if (isMini()) {
+      if (k === "BACK") { miniBack(); paintMini(); return; }
+      if (k === "LONG") { openMenu(); return; }
+      if (k === "OK") { miniOk(); return; }
+      miniNav(k); return;
+    }
+    // nav
+    if (k === "BACK") { sec = "apps"; pos.apps = 0; paint(); return; }
+    if (k === "LONG") { openMenu(); return; }
+    if (k === "OK") { if (sec === "apps") openApp(); else if (sec === "watch") openWatch(); else npPress(); return; }
+    if (sec === "apps") navApps(k); else if (sec === "watch") navWatch(k); else navTop(k);
+    paint();
+  }
+  window.onOk = function () { act("OK"); };
+  window.onOkLong = function () { act("LONG"); };
+  window.onHomePressed = function () {
+    if (mode === "ambient") { closeAmb(); return; }
+    if (mode === "diag") { mode = "settings"; drawSettings(); return; }
+    // Back on a menu opened from All apps returns to All apps (it used to drop to Home
+    // and leave the All apps sheet drawn on top, with the remote driving the home screen).
+    if (mode === "menu") { overlay(""); if (menuFor && menuFor.ret === "all") { mode = "all"; drawAll(); return; } mode = "nav"; }
+    else if (mode === "move") endMove();
+    else if (mode === "hidden") { closeHidden(); return; }
+    else if (mode === "settings") { closeSettings(); return; }
+    else if (mode === "drawer") { closeDrawer(); }
+    else if (mode === "lyrics") { closeLyrics(); }
+    else if (mode === "all" || mode === "search") { closeSheet(); return; }
+    else if (isMini()) miniHome();
+    else { sec = "apps"; pos.apps = 0; }
+    paint();
+  };
+
+  // Arrows come to the page as key events. OK is handled natively (HomeActivity) and arrives as
+  // onOk/onOkLong; the Enter handling below is for the desktop preview only.
+  var okTimer = null, okHeld = false, okLongFired = false;
+  document.addEventListener("keydown", function (e) {
+    var k = e.key, c = e.keyCode, d = k === "ArrowRight" || c === 39 ? "R" : k === "ArrowLeft" || c === 37 ? "L" :
+      k === "ArrowUp" || c === 38 ? "U" : k === "ArrowDown" || c === 40 ? "D" : null;
+    if (searchInputFocused()) {
+      // Typing in the search box: arrows left/right move the caret; Backspace deletes.
+      if (d === "L" || d === "R" || k === "Backspace" || (!d && k !== "Escape" && k !== "Enter" && c !== 13)) return;
+      if (k === "Enter" || c === 13) { e.preventDefault(); act("OK"); return; }
+    }
+    if (d) { e.preventDefault(); act(d); return; }
+    if (k === "Escape" || k === "Backspace") { e.preventDefault(); window.onHomePressed(); return; }
+    if (k === "ContextMenu") { e.preventDefault(); act("LONG"); return; }
+    if (k === "Enter" || c === 13) {
+      e.preventDefault(); if (e.repeat || okHeld) return;
+      okHeld = true; okLongFired = false;
+      okTimer = setTimeout(function () { okTimer = null; okLongFired = true; act("LONG"); }, 600);
+    }
+  });
+  document.addEventListener("keyup", function (e) {
+    if (!(e.key === "Enter" || e.keyCode === 13) || !okHeld) return;
+    okHeld = false; if (okTimer) { clearTimeout(okTimer); okTimer = null; if (!okLongFired) act("OK"); }
+  });
+
+  window.onHomeResume = function () {
+    lastKeyAt = Date.now();
+    if (mode === "ambient") closeAmb();
+    syncWallpaper();
+    if (mode === "all" || mode === "search") closeSheet();
+    if (mode === "menu") { overlay(""); mode = "nav"; paint(); }
+    playEntry();
+    if (!NATIVE) return;
+    TV.requestApps(); TV.requestMedia(); TV.requestWatchlist();
+    if (Date.now() - load("lastQuotesAt", 0) > QUOTES_MS) refreshQuotes();
+    if (Date.now() - load("lastWxAt", 0) > WEATHER_MS) refreshWeather();
+    if (Date.now() - scores.at > 60000) refreshScores();
+    if (isMini() && Date.now() - wnAskedAt > 5 * 60000) { wnAskedAt = Date.now(); TV.requestWatchNext(); }
+  };
+
+  /* ================= Minimal layout (v1.7) ================= */
+  function isMini() { return PREFS.layout === "minimal"; }
+  var MSVG = {
+    search: '<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>',
+    apps: '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>',
+    input: '<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM5 7v7h14V7zM9 18h6v2H9z"/><path d="M10 9l4 1.5-4 1.5z"/></svg>',
+    tune: '<svg viewBox="0 0 24 24"><path d="M3 6h9v2H3zM16 6h5v2h-5zM12 4h2v6h-2zM3 16h5v2H3zM12 16h9v2h-9zM8 14h2v6H8z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.8a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+    chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7-1.4-1.4L13.2 12 7.6 6.4z"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm6-3a6 6 0 0 1-5 5.9V21h-2v-3.1A6 6 0 0 1 6 12h2a4 4 0 0 0 8 0z"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
+    tv: '<svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M3 3l18 18-1.4 1.4L2 4.4z"/></svg>'
+  };
+  // Hand-made single-colour glyphs for common TV apps (matched by app name).
+  var GLYPH = {
+    netflix: '<svg viewBox="0 0 48 48"><path d="M13 5h7.5l7.5 22V5h7v38h-7.2L20 21v22h-7z"/></svg>',
+    youtube: '<svg viewBox="0 0 48 48"><path fill-rule="evenodd" d="M11 11h26a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7V18a7 7 0 0 1 7-7zm9 6.5v13L31 24z"/></svg>',
+    spotify: '<svg viewBox="0 0 48 48"><mask id="spm"><rect width="48" height="48" fill="#fff"/><g fill="none" stroke="#000" stroke-linecap="round"><path stroke-width="3.6" d="M12.5 18.5c7-2.4 16-1.8 23 2"/><path stroke-width="3" d="M14 25c6-1.8 13-1.2 18.5 1.8"/><path stroke-width="2.5" d="M15.5 31c4.6-1.2 10-.8 14.2 1.4"/></g></mask><circle cx="24" cy="24" r="20" mask="url(#spm)"/></svg>',
+    prime: '<svg viewBox="0 0 96 48"><text x="48" y="25" text-anchor="middle" font-size="17" font-weight="700" letter-spacing="-.3">prime video</text><path d="M24 31c14 8 34 8 48 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M66 27l7 3-3 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    hotstar: '<svg viewBox="0 0 96 48"><text x="48" y="31" text-anchor="middle" font-size="24" font-weight="800" letter-spacing="-.5">hotstar</text></svg>',
+    zee5: '<svg viewBox="0 0 96 48"><text x="48" y="34" text-anchor="middle" font-size="30" font-weight="900">ZEE5</text></svg>',
+    sonyliv: '<svg viewBox="0 0 96 48"><text x="48" y="34" text-anchor="middle" font-size="30" font-weight="900" letter-spacing="-1">LIV</text></svg>',
+    playstore: '<svg viewBox="0 0 48 48"><path d="M10 5l27 19-27 19z"/></svg>',
+    __settings: MSVG.gear.replace('viewBox="0 0 24 24"', 'viewBox="-4 -4 32 32"'),
+    __tvhset: MSVG.tune.replace('viewBox="0 0 24 24"', 'viewBox="-4 -4 32 32"'),
+    __home: MSVG.home.replace('viewBox="0 0 24 24"', 'viewBox="-4 -4 32 32"'),
+    __hidden: MSVG.eye.replace('viewBox="0 0 24 24"', 'viewBox="-4 -4 32 32"')
+  };
+  function glyphKey(a) {
+    if (a.pkg.indexOf("__") === 0) return GLYPH[a.pkg] ? a.pkg : null;
+    var n = (a.label || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (n === "youtube") return "youtube";
+    if (n === "netflix") return "netflix";
+    if (n === "primevideo" || n === "amazonprimevideo") return "prime";
+    if (n === "spotify") return "spotify";
+    if (n.indexOf("hotstar") >= 0) return "hotstar";
+    if (n === "zee5") return "zee5";
+    if (n === "sonyliv") return "sonyliv";
+    if (n === "googleplaystore" || n === "playstore") return "playstore";
+    return null;
+  }
+  function monoArt(a) {
+    var g = glyphKey(a);
+    if (g) return GLYPH[g];
+    if (a.mono) return '<img class="' + (a.monoKind === "mono" ? "mono" : "grey") + '" src="' + a.mono + '">';
+    if (a.icon) return '<img class="grey" src="' + a.icon + '">';
+    return '<span class="lt">' + esc((a.label || "?").charAt(0).toUpperCase()) + "</span>";
+  }
+  // Full-colour art, as in 1.6: the app's TV banner fills the tile, otherwise its icon on its own colour.
+  function colourArt(a) {
+    if (a.banner) return { html: '<img class="ban" src="' + a.banner + '">', style: "" };
+    if (a.icon) return { html: '<img class="col" src="' + a.icon + '">', style: ' style="background:' + (a.bg || "#1c1c22") + '"' };
+    if (isSpecial(a)) return { html: monoArt(a), style: "" };
+    return { html: '<span class="lt">' + esc((a.label || "?").charAt(0).toUpperCase()) + "</span>", style: a.bg ? ' style="background:' + a.bg + ';color:#fff"' : "" };
+  }
+  function mtileHtml(a, star) {
+    if (PREFS.micons !== "mono") {
+      var c = colourArt(a);
+      return '<div class="mtile colour"><div class="box"' + c.style + ">" + c.html + "</div>" + (star ? '<span class="star">★</span>' : "") + '<div class="nm">' + esc(a.label) + "</div></div>";
+    }
+    return '<div class="mtile"><div class="box">' + monoArt(a) + "</div>" + (star ? '<span class="star">★</span>' : "") + '<div class="nm">' + esc(a.label) + "</div></div>";
+  }
+
+  // ---- wallpaper: drawn once per theme as layered ridges (no image files) ----
+  var wallCache = {};
+  function ridge(seed, base, amp, n) {
+    var pts = new Array(n + 1), s = seed;
+    function rnd() { s = (s * 16807) % 2147483647; return s / 2147483647 - 0.5; }
+    pts[0] = base + rnd() * amp; pts[n] = base + rnd() * amp;
+    for (var step = n; step > 1; step /= 2) {
+      var h = step / 2, rough = amp * (step / n);
+      for (var i = h; i < n; i += step) pts[i] = (pts[i - h] + pts[i + h]) / 2 + rnd() * rough * 1.6;
+    }
+    return pts;
+  }
+  function wallSvg(dark) {
+    var key = dark ? "d" : "l"; if (wallCache[key]) return wallCache[key];
+    var W = 1600, H = 900, n = 128;
+    var P = dark ? { sky: ["#30353d", "#1b1d22"], L: [["#a3aab4", "#3c414a"], ["#7f8691", "#2b2f36"], ["#5c626b", "#1c1f24"]], mist: "#121417", snow: .8 }
+                 : { sky: ["#cfd7e1", "#f1f4f7"], L: [["#ffffff", "#98a2ae"], ["#f8fafc", "#737d8a"], ["#eef1f5", "#56606c"]], mist: "#eef1f4", snow: 1 };
+    var layers = [[11, 300, 300], [29, 390, 240], [47, 500, 170]];
+    var defs = '<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + P.sky[0] + '"/><stop offset="1" stop-color="' + P.sky[1] + '"/></linearGradient>' +
+      '<linearGradient id="ms" x1="0" y1="0" x2="0" y2="1"><stop offset=".4" stop-color="' + P.mist + '" stop-opacity="0"/><stop offset=".62" stop-color="' + P.mist + '" stop-opacity=".75"/><stop offset=".8" stop-color="' + P.mist + '" stop-opacity=".95"/><stop offset="1" stop-color="' + P.mist + '"/></linearGradient>';
+    var body = '<rect width="' + W + '" height="' + H + '" fill="url(#sk)"/>';
+    layers.forEach(function (l, li) {
+      var p = ridge(l[0], l[1], l[2], n), d = "M0 " + H;
+      for (var i = 0; i <= n; i++) d += "L" + (i * W / n).toFixed(1) + " " + p[i].toFixed(1);
+      d += "L" + W + " " + H + "Z";
+      var top = Math.min.apply(null, p), c = P.L[li];
+      defs += '<linearGradient id="g' + li + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + top.toFixed(0) + '" x2="0" y2="' + (top + 330).toFixed(0) + '">' +
+        '<stop offset="0" stop-color="' + c[0] + '" stop-opacity="' + P.snow + '"/><stop offset=".12" stop-color="' + c[0] + '"/><stop offset=".45" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient>';
+      body += '<path d="' + d + '" fill="url(#g' + li + ')"/>';
+      body += '<rect width="' + W + '" height="' + H + '" fill="' + P.mist + '" opacity="' + (li < 2 ? .1 : 0) + '"/>';
+    });
+    body += '<rect width="' + W + '" height="' + H + '" fill="url(#ms)"/>';
+    wallCache[key] = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid slice"><defs>' + defs + "</defs>" + body + "</svg>";
+    return wallCache[key];
+  }
+  var miniDark = null, miniWall = null;
+  function themeIsDark() {
+    if (PREFS.mtheme === "light") return false;
+    if (PREFS.mtheme === "dark") return true;
+    var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    return m < 7 * 60 || m >= 18 * 60 + 30; // light 7:00 to 18:30
+  }
+  function applyMiniTheme() {
+    if (!isMini() || !wallCache) return;
+    var dark = themeIsDark(), wall = PREFS.mwall === "custom" && !wallUrl ? "mountains" : PREFS.mwall;
+    if (wall === "custom") wall = "custom:" + wallUrl;
+    if (dark === miniDark && wall === miniWall) return;
+    miniDark = dark; miniWall = wall;
+    $("mini").classList.toggle("dark", dark);
+    if (wall.indexOf("custom:") === 0) { $("mwall").innerHTML = '<div class="photo" style="background-image:url(' + wallUrl + ')"></div>'; return; }
+    $("mwall").innerHTML = wall === "plain" ? '<svg viewBox="0 0 16 9" preserveAspectRatio="none"><rect width="16" height="9" fill="' + (dark ? "#17191d" : "#eceff2") + '"/></svg>' : wallSvg(dark);
+  }
+
+  // ---- favourites ----
+  var FAV_N = 8, favApps = [];
+  function realApps() { return apps.filter(function (a) { return !isSpecial(a); }); }
+  function computeFavs() {
+    var real = realApps(), saved = load("favs", null), out = [];
+    if (saved) saved.forEach(function (p) { var a = appByPkg(p); if (a && out.indexOf(a) < 0 && out.length < FAV_N) out.push(a); });
+    else out = real.slice(0, FAV_N);
+    favApps = out;
+  }
+  function saveFavs() { save("favs", favApps.map(function (a) { return a.pkg; })); }
+  function isFav(a) { return favApps.indexOf(a) >= 0 || favApps.some(function (f) { return f.pkg === a.pkg; }); }
+  function renderFavs() {
+    computeFavs();
+    var h = favApps.map(function (a) { return mtileHtml(a); });
+    if (favApps.length < FAV_N) h.push('<div class="mtile add"><div class="box">+</div><div class="nm">Add favourites</div></div>');
+    $("mfav").innerHTML = h.join("");
+    pos.mfav = Math.min(pos.mfav || 0, $("mfav").children.length - 1);
+  }
+  function favItems() { return $("mfav").children; }
+
+  // ---- top buttons ----
+  var MBTNS = [{ id: "search", ic: "search", t: "Search" }, { id: "all", ic: "apps", t: "All apps" }, { id: "tvh", ic: "tune", t: "TV Home settings" }, { id: "sys", ic: "gear", t: "Settings" }];
+  function renderBtns() { $("mbtns").innerHTML = MBTNS.map(function (b) { return '<div class="mbtn" title="' + b.t + '">' + MSVG[b.ic] + "</div>"; }).join(""); }
+  function btnPress() {
+    var b = MBTNS[pos.mbtn]; if (!b) return;
+    if (b.id === "search") openSearch();
+    else if (b.id === "all") openAll();
+    else if (b.id === "tvh") openSettings();
+    else if (b.id === "inputs") openInputs();
+    else if (NATIVE) TV.openSettings();
+  }
+
+  // ---- Continue Watching (closed until the chip is pressed) ----
+  var cwOpen = false, cwItems = [], cwX = 0;
+  function leftText(ms) {
+    var m = Math.round(ms / 60000); if (m < 1) return "Almost done";
+    var h = Math.floor(m / 60); m = m % 60;
+    return (h ? h + " hr " : "") + (m ? m + " min" : "") + " left";
+  }
+  function buildCwItems() {
+    var items = [];
+    if (wn.supported && !wn.granted) items.push({ t: "grant" });
+    (wn.items || []).forEach(function (w) { items.push({ t: "wn", w: w }); });
+    watch.forEach(function (w, i) { items.push({ t: "watch", w: w, i: i }); });
+    load("recent", []).slice(0, 6).forEach(function (p) { var a = appByPkg(p); if (a) items.push({ t: "app", a: a }); });
+    return items;
+  }
+  function renderChip() {
+    var n = buildCwItems().filter(function (x) { return x.t === "wn" || x.t === "watch"; }).length;
+    var c = $("mchip");
+    c.innerHTML = MSVG.chev + "<span>Continue Watching</span>" + (n ? "<b>" + n + "</b>" : "");
+    c.classList.toggle("open", cwOpen);
+  }
+  function renderCw() {
+    cwItems = buildCwItems();
+    var h = cwItems.map(function (it) {
+      if (it.t === "grant") return '<div class="mcard"><div class="pic big" style="background:linear-gradient(160deg,#3a4a6a,#1d2433)">Show progress from your apps<br><small>OK asks for TV listings access</small></div><div class="ti">Turn on Continue Watching</div><div class="su">One-time permission</div></div>';
+      if (it.t === "app") {
+        var ra = it.a, rbg = ra.banner ? "background-image:url(" + ra.banner + ")" : ra.icon ? "background:#2a2d33 url(" + ra.icon + ") center/38% no-repeat" : "background:linear-gradient(160deg,#4a5260,#23272e)";
+        return '<div class="mcard"><div class="pic" style="' + rbg + '">' + (ra.banner || ra.icon ? "" : '<div class="tt">' + esc(ra.label) + "</div>") + '</div><div class="pb"><i style="width:0"></i></div>' +
+          '<div class="ti">' + esc(ra.label) + '</div><div class="su">Recently opened</div></div>';
+      }
+      var w = it.w;
+      if (it.t === "wn") {
+        var app = appByPkg(w.pkg), sub = [w.sub, w.left ? leftText(w.left) : ""].filter(Boolean).join(" · ") || (app ? app.label : "");
+        var pic = w.poster ? 'style="background-image:url(' + esc(w.poster) + ')"' : 'style="background:linear-gradient(160deg,#4a5260,#23272e)"';
+        return '<div class="mcard"><div class="pic" ' + pic + ">" + (w.poster ? "" : '<div class="tt">' + esc(w.title) + "</div>") + '</div><div class="pb"><i style="width:' + Math.round((w.progress || 0) * 100) + '%"></i></div>' +
+          '<div class="ti">' + esc(w.title) + '</div><div class="su">' + (app && (app.mono || app.icon) ? '<img class="' + (app.monoKind === "mono" ? "mono" : "grey") + '" src="' + (app.mono || app.icon) + '">' : "") + esc(sub) + "</div></div>";
+      }
+      var s = SVC[w.service] || SVC.Other;
+      var pic2 = w.poster ? 'style="background-image:url(' + esc(w.poster) + ')"' : 'style="background:linear-gradient(160deg,' + s[0] + "," + s[1] + ')"';
+      return '<div class="mcard"><div class="pic" ' + pic2 + ">" + (w.poster ? "" : '<div class="tt">' + esc(w.title) + "</div>") + '</div><div class="pb"><i style="width:0"></i></div>' +
+        '<div class="ti">' + esc(w.title) + '</div><div class="su">Watchlist · ' + esc(w.service) + "</div></div>";
+    });
+    if (!h.length) h.push('<div class="mcard"><div class="pic big" style="background:linear-gradient(160deg,#4a5260,#23272e)">Nothing to continue yet</div><div class="ti">Add shows from your phone</div><div class="su">' + esc(serverUrl()) + "</div></div>");
+    $("mcwrow").innerHTML = h.join("");
+    pos.mcw = Math.min(pos.mcw || 0, Math.max(0, cwItems.length - 1));
+    renderChip();
+  }
+  var audioCtx = null;
+  function chime() {
+    if (!PREFS.chime) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime;
+      [[1568, 0, .07], [2349, .07, .05]].forEach(function (n) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0, t + n[1]); g.gain.linearRampToValueAtTime(n[2], t + n[1] + .01);
+        g.gain.exponentialRampToValueAtTime(.0001, t + n[1] + .9);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t + n[1]); o.stop(t + n[1] + 1);
+      });
+    } catch (e) {}
+  }
+  function setCw(open) {
+    if (open === cwOpen) return;
+    if (open && scoreOpen) setScore(false);
+    cwOpen = open;
+    if (open) { chime(); if (NATIVE) TV.requestWatchNext(); else window.onWatchNext(JSON.stringify(MOCK.watchNext)); renderCw(); }
+    $("mcw").classList.toggle("open", open);
+    $("mini").classList.toggle("cwopen", open);
+    renderChip(); renderMiniNp(); renderStrip();
+  }
+  function cwChoose() {
+    var it = cwItems[pos.mcw]; if (!it) return;
+    if (it.t === "grant") { if (NATIVE) TV.requestTvListingsPermission(); return; }
+    if (it.t === "wn") { if (NATIVE) TV.openWatchNext(it.w.id); else toast("Open: " + it.w.title); }
+    else if (it.t === "watch") { pos.watch = it.i; openWatch(); }
+    else if (it.t === "app") launchApp(it.a);
+  }
+
+  // ---- slim strip: markets · weather · now playing ----
+  var lastQ = null;
+  function pctSpan(now, prev) {
+    if (now == null || prev == null || !prev) return "";
+    var p = (now - prev) / prev * 100;
+    return '<span class="' + (p >= 0 ? "up" : "dn") + '">' + (p >= 0 ? "▲" : "▼") + Math.abs(p).toFixed(2) + "%</span>";
+  }
+  function renderStrip() {
+    var el = $("mstrip"); if (!el || !media) return;
+    el.style.display = PREFS.mstrip ? "" : "none";
+    if (!PREFS.mstrip || !isMini()) return;
+    var h = [];
+    if (PREFS.market && lastQ) {
+      var n = lastQ.NIFTY || {}, fx = lastQ.USDINR || {}, m = [];
+      if (n.price != null) m.push("<b>Nifty</b> " + fmt(n.price, 0) + " " + pctSpan(n.price, n.prev));
+      if (fx.price != null) m.push("<b>USD</b> ₹" + fmt(fx.price, 2));
+      [["GOLD", "Gold", 10, "/10g"], ["SILVER", "Silver", 1000, "/kg"]].forEach(function (c) {
+        var q = lastQ[c[0]] || {}; if (q.price == null || fx.price == null) return;
+        var f = c[2] / OZ_G * bullionMult(), fp = fx.prev != null ? fx.prev : fx.price;
+        var now = q.price * fx.price * f, prev = q.prev != null ? q.prev * fp * f : null;
+        m.push("<b>" + c[1] + "</b> ₹" + fmt(now, 0) + "<i>" + c[3] + "</i> " + (prev != null ? pctSpan(now, prev) : ""));
+      });
+      var cr = lastQ.CRUDE || {}; if (cr.price != null) m.push("<b>Crude</b> " + pctSpan(cr.price, cr.prev));
+      if (m.length) h.push('<div class="sg">' + m.join('<span class="sep2"></span>') + "</div>");
+    }
+    renderSide();
+    setHtml(el, h.join(""));
+    el.classList.toggle("focus", sec === "mstrip" && mode !== "menu");
+  }
+
+  // ---- render + focus ----
+  function renderMini() {
+    if (!isMini()) return;
+    applyMiniTheme(); renderBtns(); renderFavs(); renderCw(); renderStrip(); renderMiniNp(); applyMiniTint();
+    $("mcw").classList.toggle("open", cwOpen);
+    paintMini();
+  }
+  function paintMini() {
+    // Safety net: the All apps / search sheet is only ever shown in its own modes.
+    var shEl = $("msheet");
+    if (shEl && shEl.className === "show" && mode !== "all" && mode !== "search" && mode !== "menu") { shEl.className = ""; shEl.innerHTML = ""; }
+    var b = $("mbtns").children, f = favItems(), c = $("mcwrow").children, i;
+    for (i = 0; i < b.length; i++) b[i].classList.toggle("focus", sec === "mbtn" && i === pos.mbtn);
+    for (i = 0; i < f.length; i++) { f[i].classList.toggle("focus", sec === "mfav" && i === pos.mfav); f[i].classList.toggle("moving", mode === "move" && sec === "mfav" && i === pos.mfav); }
+    for (i = 0; i < c.length; i++) c[i].classList.toggle("focus", sec === "mcw" && i === pos.mcw);
+    var cids = chipIds();
+    $("mchip").classList.toggle("focus", sec === "mchip" && cids[pos.mchip] === "cw");
+    SPORTS.forEach(function (sp) { $(CHIP_ID[sp]).classList.toggle("focus", sec === "mchip" && cids[pos.mchip] === sp); });
+    var sc = $("mspin").firstChild; if (sc && sc.classList) sc.classList.toggle("focus", sec === "mscp");
+    $("mstrip").classList.toggle("focus", sec === "mstrip");
+    $("mnp").classList.toggle("focus", sec === "mnp");
+    var sc2 = $("mside").children;
+    for (i = 0; i < sc2.length; i++) sc2[i].classList.toggle("focus", sec === "mside" && i === pos.mside);
+    var nb = $("mnp").querySelectorAll(".b"), ns = Math.min(pos.top, nb.length - 1);
+    for (i = 0; i < nb.length; i++) nb[i].classList.toggle("sel", i === ns);
+    var sb = $("mstrip").querySelectorAll(".sb"), s = Math.min(pos.top, sb.length - 1);
+    for (i = 0; i < sb.length; i++) sb[i].classList.toggle("sel", i === s);
+    if (sec === "mcw" && c[pos.mcw]) {
+      var cw = c[0].offsetWidth + parseFloat(getComputedStyle($("mcwrow")).columnGap || 0) || 1, vis = Math.floor($("mcw").clientWidth / cw);
+      cwX = Math.max(0, pos.mcw - vis + 1) * cw; $("mcwrow").style.transform = "translateX(" + (-cwX) + "px)";
+    } else if (sec !== "mcw") { $("mcwrow").style.transform = "translateX(0)"; }
+  }
+  function stripUsable() { return PREFS.mstrip && PREFS.np && !miniNpKind(); }
+  function heroSec() { return !cwOpen ? (scoreOpen ? "mscp" : miniNpKind() ? "mnp" : sideList.length ? "mside" : "mbtn") : "mbtn"; }
+  // v1.22 focus map (Tejas): the top bar, the hero (Now Playing or a score), the widget column on the right,
+  // the Continue Watching chip and the favourite apps each lead to the panel that sits next to them on screen.
+  function hasHero() { return !cwOpen && (scoreOpen || !!miniNpKind()); }
+  function hasSide() { return !cwOpen && sideList.length > 0; }
+  function toHero() {
+    if (scoreOpen && !cwOpen) { sec = "mscp"; return; }
+    sec = "mnp";
+    var c = miniNpControls(), t = c.indexOf("toggle");
+    pos.top = t >= 0 ? t : 0; // land on Play/Pause, the control used most
+  }
+  function toSide(fromBottom) {
+    sec = "mside";
+    var o = -1; if (scoreOpen) sideList.forEach(function (it, i) { if (it.t === openSport) o = i; });
+    pos.mside = o >= 0 ? o : fromBottom ? sideList.length - 1 : 0;
+  }
+  function miniNav(k) {
+    var nf = favItems().length;
+    if (sec === "mfav") {
+      if (k === "R") pos.mfav = Math.min(nf - 1, pos.mfav + 1);
+      else if (k === "L") pos.mfav = Math.max(0, pos.mfav - 1);
+      else if (k === "U") {
+        // The row above the apps is split three ways: the first two apps go to Continue Watching, the last two to
+        // the widgets, the middle ones to Now Playing. With Continue Watching open, everything goes to it.
+        if (cwOpen) sec = cwItems.length ? "mcw" : "mchip";
+        else if (pos.mfav >= nf - 2 && nf > 2 && hasSide()) toSide(true);
+        else if (pos.mfav >= 2 && hasHero()) toHero();
+        else sec = "mchip";
+      }
+    } else if (sec === "mchip") {
+      if (k === "U") { if (hasHero()) toHero(); else if (hasSide()) toSide(true); else sec = "mbtn"; }
+      else if (k === "D") sec = cwOpen ? "mcw" : "mfav";
+      else if (k === "R" && hasSide()) toSide(true);
+    } else if (sec === "mcw") {
+      if (k === "R") pos.mcw = Math.min(cwItems.length - 1, pos.mcw + 1);
+      else if (k === "L") pos.mcw = Math.max(0, pos.mcw - 1);
+      else if (k === "U") sec = "mchip";
+      else if (k === "D") sec = "mfav";
+    } else if (sec === "mnp") {
+      var nn = miniNpControls().length;
+      if (k === "R") { if (pos.top < nn - 1) pos.top++; else if (hasSide()) toSide(false); }
+      else if (k === "L") pos.top = Math.max(0, pos.top - 1);
+      else if (k === "U") { sec = "mbtn"; pos.mbtn = 0; }
+      else if (k === "D") sec = "mchip";
+    } else if (sec === "mscp") {
+      // Right goes to the widgets like Now Playing; Left steps through the other matches.
+      if (k === "R") { if (hasSide()) toSide(false); }
+      else if (k === "L") scoreSwitch(1);
+      else if (k === "U") { sec = "mbtn"; pos.mbtn = 0; }
+      else if (k === "D") sec = "mchip";
+    } else if (sec === "mside") {
+      if (k === "U") { if (pos.mside > 0) pos.mside--; else { sec = "mbtn"; pos.mbtn = MBTNS.length - 1; } }
+      else if (k === "D") { if (pos.mside < sideList.length - 1) pos.mside++; else { sec = "mfav"; pos.mfav = Math.max(0, nf - 1); } }
+      else if (k === "L") { if (hasHero()) toHero(); }
+    } else if (sec === "mbtn") {
+      if (k === "R") pos.mbtn = Math.min(MBTNS.length - 1, pos.mbtn + 1);
+      else if (k === "L") pos.mbtn = Math.max(0, pos.mbtn - 1);
+      else if (k === "D") { if (hasSide()) toSide(false); else if (hasHero()) toHero(); else sec = "mchip"; }
+    } else sec = "mfav";
+    if (sec === "mcw" && !cwItems.length) sec = "mfav";
+    if (sec === "mscp" && !scoreOpen) sec = "mfav";
+    if (sec === "mscp") renderScorePanel();
+    paintMini();
+  }
+  function miniOk() {
+    if (sec === "mfav") { var a = favApps[pos.mfav]; if (a) launchApp(a); else openAll(); }
+    else if (sec === "mchip") { setCw(!cwOpen); paintMini(); }
+    else if (sec === "mside") { var it = sideList[pos.mside]; if (it) setScore(!(scoreOpen && openSport === it.t), it.t); renderSide(); paintMini(); }
+    else if (sec === "mscp") scoreOkOpen();
+    else if (sec === "mcw") cwChoose();
+    else if (sec === "mbtn") btnPress();
+    else if (sec === "mnp") { miniNpPress(); renderMiniNp(); paintMini(); }
+  }
+  // Back: close what's open first, then go to the first app.
+  function miniBack() {
+    if (scoreOpen) { setScore(false); if (sec === "mscp") sec = "mside"; renderSide(); return; }
+    if (cwOpen) { setCw(false); sec = "mchip"; return; }
+    miniHome();
+  }
+  function miniHome() {
+    if (cwOpen) setCw(false);
+    if (scoreOpen) setScore(false);
+    sec = "mfav"; pos.mfav = 0;
+  }
+  function moveFav(d) {
+    var t = pos.mfav + (d === "R" ? 1 : d === "L" ? -1 : 0);
+    t = Math.max(0, Math.min(favApps.length - 1, t)); if (t === pos.mfav) return;
+    var a = favApps.splice(pos.mfav, 1)[0]; favApps.splice(t, 0, a); saveFavs();
+    pos.mfav = t; renderFavs();
+  }
+  function toggleFav(a) {
+    computeFavs();
+    var i = -1; favApps.forEach(function (f, j) { if (f.pkg === a.pkg) i = j; });
+    if (i >= 0) { favApps.splice(i, 1); toast(a.label + " removed from favourites."); }
+    else {
+      if (favApps.length >= FAV_N) { var out = favApps.pop(); toast(a.label + " added. " + out.label + " moved to All apps."); }
+      else toast(a.label + " added to favourites.");
+      favApps.push(a);
+    }
+    saveFavs(); renderFavs();
+  }
+
+  // ---- All apps sheet ----
+  var allSel = 0, ACOLS = 8;
+  function openAll() { mode = "all"; allSel = 0; drawAll(true); }
+  function drawAll(first) {
+    var sh = $("msheet");
+    sh.innerHTML = '<div class="sh">All apps</div><div class="ss">Hold OK to add to favourites or hide · Back closes</div><div class="aclip" id="aclip"><div class="agrid" id="agrid">' +
+      apps.map(function (a) { return mtileHtml(a, !isSpecial(a) && isFav(a)); }).join("") + "</div></div>";
+    if (first) sh.className = "show";
+    paintAll();
+  }
+  function paintAll() {
+    var t = $("agrid").children;
+    allSel = Math.max(0, Math.min(allSel, t.length - 1));
+    for (var i = 0; i < t.length; i++) t[i].classList.toggle("focus", i === allSel);
+    var el = t[allSel], clip = $("aclip");
+    if (el) { var y = Math.max(0, el.offsetTop - clip.clientHeight * 0.35); $("agrid").style.transform = "translateY(" + (-y) + "px)"; }
+  }
+  function closeSheet() { $("msheet").className = ""; $("msheet").innerHTML = ""; mode = "nav"; renderMini(); }
+  function allNav(k) {
+    var n = apps.length;
+    if (k === "R") allSel = Math.min(n - 1, allSel + 1);
+    else if (k === "L") allSel = Math.max(0, allSel - 1);
+    else if (k === "D") allSel = Math.min(n - 1, allSel + ACOLS);
+    else if (k === "U") allSel = Math.max(0, allSel - ACOLS);
+    paintAll();
+  }
+
+  // ---- Search: type with the TV keyboard or speak; apps here, everything else via Google TV ----
+  var srch = { q: "", sel: 0, items: [], caps: null, voice: "" };
+  function searchCaps() {
+    if (srch.caps) return srch.caps;
+    try { srch.caps = NATIVE ? JSON.parse(TV.searchCapabilities()) : { voice: true, global: true, youtube: true }; } catch (e) { srch.caps = { voice: true, global: true, youtube: false }; }
+    return srch.caps;
+  }
+  function openSearch() {
+    mode = "search"; srch.q = ""; srch.sel = 0; srch.voice = ""; srch.titles = []; srch.tq = ""; srch.tstate = ""; srch.open = -1; searchCaps();
+    var sh = $("msheet");
+    sh.innerHTML = '<div class="sh">Search</div><div class="ss">Movies, shows and apps · Back closes</div>' +
+      '<div class="sbar"><div class="in" id="sin">' + MSVG.search + '<input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="Type a movie, show or app"></div></div>' +
+      '<div class="shint" id="shint"></div><div class="sres" id="sres"></div>';
+    sh.className = "show";
+    $("sq").addEventListener("input", function () { srch.q = this.value; queueTitles(); drawResults(); });
+    drawResults();
+  }
+  // Movies and shows come from JustWatch (India) through TV Home itself: no Google hand-off.
+  var titleTimer = null;
+  function queueTitles() {
+    clearTimeout(titleTimer);
+    var q = srch.q.trim();
+    if (q.length < 2) { srch.titles = []; srch.tq = ""; srch.tstate = ""; srch.open = -1; return; }
+    if (q === srch.tq) return;
+    srch.tstate = "loading";
+    titleTimer = setTimeout(function () {
+      if (NATIVE && TV.searchTitles) TV.searchTitles(q);
+      else setTimeout(function () { window.onTitles(JSON.stringify({ q: q, items: MOCK_TITLES })); }, 300);
+    }, 450);
+  }
+  var MOCK_TITLES = [
+    { title: "Panchayat", year: 2020, type: "Show", poster: "", offers: [{ name: "Amazon Prime Video", kind: "", pkg: "com.amazon.amazonvideo.livingroom" }] },
+    { title: "Kantara", year: 2022, type: "Movie", poster: "", offers: [{ name: "Netflix", kind: "", pkg: "com.netflix.ninja" }, { name: "Amazon Prime Video", kind: "", pkg: "" }, { name: "Amazon Video", kind: "Rent", pkg: "" }] }
+  ];
+  window.onTitles = function (json) {
+    var r; try { r = JSON.parse(json); } catch (e) { return; }
+    if (mode !== "search" || r.q !== srch.q.trim()) return;
+    srch.tq = r.q; srch.open = -1;
+    if (r.error) { srch.titles = []; srch.tstate = r.error; }
+    else { srch.titles = r.items || []; srch.tstate = srch.titles.length ? "" : "No movies or shows called “" + r.q + "” are streaming in India."; }
+    drawResults();
+  };
+  function offerText(o) { return o.name.replace(/^Amazon Prime Video$/, "Prime Video") + (o.kind ? " (" + o.kind + ")" : ""); }
+  function searchMatches(q) {
+    q = q.trim().toLowerCase(); if (!q) return [];
+    var pool = allApps.concat(apps.filter(isSpecial).filter(function (a) { return a.pkg === "__settings" || a.pkg === "__tvhset"; }));
+    var starts = [], has = [];
+    pool.forEach(function (a) {
+      var l = (a.label || "").toLowerCase();
+      if (l.indexOf(q) === 0 || l.split(/\s+/).some(function (w) { return w.indexOf(q) === 0; })) starts.push(a);
+      else if (l.indexOf(q) > 0) has.push(a);
+    });
+    return starts.concat(has).slice(0, 6);
+  }
+  function drawResults() {
+    var q = srch.q.trim(), items = [{ t: "input" }];
+    var appHits = searchMatches(q);
+    // An app name typed exactly ("netflix") puts the app first; otherwise movies and shows lead.
+    var exactApp = appHits.length && appHits[0].label.toLowerCase() === q.toLowerCase();
+    if (exactApp) items.push({ t: "app", a: appHits.shift() });
+    srch.titles.forEach(function (x, i) {
+      items.push({ t: "title", ti: i, x: x });
+      if (srch.open === i) x.offers.forEach(function (o, j) { items.push({ t: "offer", ti: i, oi: j, o: o }); });
+    });
+    appHits.forEach(function (a) { items.push({ t: "app", a: a }); });
+    if (q && srch.caps.netflix) items.push({ t: "nf" });
+    if (q && srch.caps.youtube) items.push({ t: "yt" });
+    srch.items = items; srch.sel = Math.min(srch.sel, items.length - 1);
+    var h = [];
+    items.forEach(function (it, i) {
+      var a0 = '<div class="sr' + (it.t === "offer" ? " off" : it.t === "title" ? " ttl" : "") + '" data-i="' + i + '">';
+      if (it.t === "app") h.push(a0 + '<div class="ic">' + (PREFS.micons !== "mono" && it.a.icon ? '<img class="grey" style="filter:none" src="' + it.a.icon + '">' : glyphKey(it.a) ? GLYPH[glyphKey(it.a)] : it.a.mono ? '<img class="' + (it.a.monoKind === "mono" ? "" : "grey") + '" src="' + it.a.mono + '">' : esc(it.a.label.charAt(0))) + "</div>" + esc(it.a.label) + "<small>Open app</small></div>");
+      else if (it.t === "title") {
+        var x = it.x, many = x.offers.length > 1;
+        h.push(a0 + '<div class="pst">' + (x.poster ? '<img src="' + esc(x.poster) + '" loading="lazy" onerror="this.remove()">' : esc(x.title.charAt(0))) + '</div><div class="tt"><b>' + esc(x.title) + "</b><span>" + esc(x.type + (x.year ? " · " + x.year : "")) + "</span></div><small>" +
+          esc(many ? (srch.open === it.ti ? "Choose an app ▾" : offerText(x.offers[0]) + " +" + (x.offers.length - 1) + " more") : "Watch on " + offerText(x.offers[0])) + "</small></div>");
+      }
+      else if (it.t === "offer") h.push(a0 + "Watch on " + esc(offerText(it.o)) + "<small>" + esc(it.o.pkg && !installed(it.o.pkg) ? "App not installed" : "Open") + "</small></div>");
+      else if (it.t === "nf") h.push(a0 + '<div class="ic">' + (GLYPH.netflix || "N") + "</div>Search Netflix for “" + esc(q) + "”<small>Netflix</small></div>");
+      else if (it.t === "yt") h.push(a0 + '<div class="ic">' + GLYPH.youtube + "</div>Search YouTube for “" + esc(q) + "”<small>YouTube</small></div>");
+    });
+    $("sres").innerHTML = h.join("");
+    paintSearch();
+  }
+  function installed(pkg) { return allApps.some(function (a) { return a.pkg === pkg; }); }
+  function paintSearch() {
+    $("sin").classList.toggle("sel", (srch.items[srch.sel] || {}).t === "input");
+    var rows = $("sres").querySelectorAll(".sr"), cur = null;
+    for (var i = 0; i < rows.length; i++) { var on = +rows[i].getAttribute("data-i") === srch.sel; rows[i].classList.toggle("sel", on); if (on) cur = rows[i]; }
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+    else if (srch.sel === 0) $("sres").scrollTop = 0;
+    var q = srch.q.trim();
+    $("shint").textContent = srch.voice === "listening" ? "Listening…" :
+      q.length >= 2 && srch.tstate === "loading" ? "Searching movies and shows…" :
+      q.length >= 2 && srch.tstate ? srch.tstate : !q ? "Movies and shows from every streaming app in India" : "";
+  }
+  function searchInputFocused() { return mode === "search" && document.activeElement === $("sq"); }
+  function searchNav(k) {
+    if (searchInputFocused()) { $("sq").blur(); if (NATIVE && TV.hideKeyboard) TV.hideKeyboard(); }
+    if (k === "U") srch.sel = Math.max(0, srch.sel - 1);
+    else if (k === "D") srch.sel = Math.min(srch.items.length - 1, srch.sel + 1);
+    paintSearch();
+  }
+  function openOffer(ti, oi) {
+    var x = srch.titles[ti], o = x && x.offers[oi]; if (!o) return;
+    var ok = NATIVE && TV.openTitle ? TV.openTitle(ti, oi) : (toast("Opening " + x.title + " on " + offerText(o)), true);
+    if (ok) { closeSheet(); return; }
+    // No package in the link (JioHotstar): open the installed app with that name instead.
+    var w = o.name.toLowerCase().replace(/ (tv|video|play|store)$/, "").split(" ").pop();
+    var app = !o.pkg && allApps.filter(function (a) { return a.label.toLowerCase().indexOf(w) >= 0; })[0];
+    if (app) { closeSheet(); launchApp(app); toast("Search for " + x.title + " in " + app.label); return; }
+    toast("Couldn't open " + offerText(o) + (o.pkg && !installed(o.pkg) ? ". The app isn't installed." : "."));
+  }
+  function searchOk() {
+    var it = srch.items[srch.sel] || {}, q = srch.q.trim();
+    if (it.t === "input") {
+      if (searchInputFocused()) {
+        // Keyboard Done: stay here and move to the first result.
+        $("sq").blur(); if (NATIVE && TV.hideKeyboard) TV.hideKeyboard();
+        srch.sel = Math.min(1, srch.items.length - 1); paintSearch(); return;
+      }
+      $("sq").focus(); if (NATIVE && TV.showKeyboard) TV.showKeyboard(); return;
+    }
+    if (it.t === "app") { closeSheet(); launchApp(it.a); return; }
+    if (it.t === "title") {
+      if (it.x.offers.length === 1) { openOffer(it.ti, 0); return; }
+      srch.open = srch.open === it.ti ? -1 : it.ti; drawResults();
+      if (srch.open >= 0) { srch.sel++; paintSearch(); }
+      return;
+    }
+    if (it.t === "offer") { openOffer(it.ti, it.oi); return; }
+    if (it.t === "yt") { closeSheet(); if (NATIVE) TV.searchYouTube(q); else toast("YouTube search: " + q); return; }
+    if (it.t === "nf") { closeSheet(); if (NATIVE && TV.searchNetflix) TV.searchNetflix(q); else toast("Netflix search: " + q); }
+  }
+  window.onVoice = function (json) {
+    var v; try { v = JSON.parse(json); } catch (e) { return; }
+    if (mode !== "search") return;
+    srch.voice = v.state === "listening" ? v.state : "";
+    if (v.state === "partial" || v.state === "result") { srch.q = v.text; $("sq").value = v.text; queueTitles(); drawResults(); }
+    if (v.state === "error") toast(v.text);
+    paintSearch();
+  };
+
+  /* ================= Scores (v1.8): compact chip, expands to the score summary ================= */
+  var scores = { matches: [], at: 0, ok: true }, scoreDetail = {}, scoreOpen = false, scoreSel = 0, scoreTimer = null;
+  var SC_LIVE_MS = 30000, SC_IDLE_MS = 10 * 60000;
+  function scoreOpts() {
+    var soccer = [];
+    if (PREFS.scEpl) soccer.push("eng.1"); if (PREFS.scLaliga) soccer.push("esp.1"); if (PREFS.scUcl) soccer.push("uefa.champions");
+    return { intl: !!PREFS.scCricket, soccer: soccer };
+  }
+  function scoresOn() { return isMini() && PREFS.scores !== "off"; }
+  var TAG_RANK = { india: 0, intl: 1, "uefa.champions": 2, "eng.1": 3, "esp.1": 4 };
+  var openSport = "cricket", SPORTS = ["cricket", "soccer"], CHIP_ID = { cricket: "msccr", soccer: "mscfb" };
+  // Live first, then today's upcoming (soonest), then recent results (latest). Older and far-off matches are left out.
+  function scoreList(sport) {
+    sport = sport || openSport;
+    var now = Date.now(), live = [], pre = [], post = [];
+    scores.matches.forEach(function (m) {
+      if (m.sport !== sport) return;
+      var t = Date.parse(m.date) || 0;
+      if (m.state === "in") live.push(m);
+      else if (m.state === "pre" && t - now < 18 * 3600000 && t - now > -6 * 3600000) pre.push(m);
+      else if (m.state === "post" && now - t < 20 * 3600000) post.push(m);
+    });
+    var r = function (m) { return TAG_RANK.hasOwnProperty(m.tag) ? TAG_RANK[m.tag] : 9; };
+    var rank = function (a, b) { return r(a) - r(b); };
+    live.sort(rank);
+    pre.sort(function (a, b) { return Date.parse(a.date) - Date.parse(b.date) || rank(a, b); });
+    post.sort(function (a, b) { return rank(a, b) || Date.parse(b.date) - Date.parse(a.date); });
+    return live.concat(pre, post).slice(0, 8);
+  }
+  function refreshScores() {
+    clearTimeout(scoreTimer);
+    if (!scoresOn()) return;
+    if (NATIVE) TV.requestScores(JSON.stringify(scoreOpts())); else window.onScores(JSON.stringify(MOCK.scores));
+  }
+  function scheduleScores() {
+    clearTimeout(scoreTimer);
+    if (!scoresOn()) return;
+    var live = scores.matches.some(function (m) { return m.state === "in"; });
+    scoreTimer = setTimeout(refreshScores, live ? SC_LIVE_MS : SC_IDLE_MS);
+  }
+  window.onScores = function (json) {
+    var d; try { d = JSON.parse(json); } catch (e) { return; }
+    if (d.ok === false && scores.matches.length) { scheduleScores(); return; } // keep the last good scores
+    var oldMatches = scores.matches;
+    scores = { matches: d.matches || [], at: d.at || Date.now(), ok: d.ok !== false };
+    try { scoreAlerts(oldMatches, scores.matches); } catch (e) { report("alerts", e); }
+    // Fetch the summary for the featured match (target, batters) and for the one shown when open.
+    var list = scoreList(), f = scoreList("cricket")[0];
+    scoreSel = Math.min(scoreSel, Math.max(0, list.length - 1));
+    [f, scoreOpen ? list[scoreSel] : null].forEach(function (m) {
+      if (m && m.state !== "pre") requestDetail(m);
+    });
+    renderScoreChip(); if (scoreOpen) renderScorePanel();
+    if (isMini()) { renderSide(); renderMiniNp(); paintMini(); }
+    scheduleScores();
+  };
+  var detailAsked = {};
+  function requestDetail(m) {
+    var k = m.id, last = detailAsked[k] || 0;
+    if (Date.now() - last < (m.state === "in" ? 20000 : 300000)) return;
+    detailAsked[k] = Date.now();
+    if (NATIVE) TV.requestScoreDetail(m.sport, m.league, m.id);
+    else window.onScoreDetail(JSON.stringify(MOCK.scoreDetail[m.id] || { id: m.id, ok: false }));
+  }
+  window.onScoreDetail = function (json) {
+    var d; try { d = JSON.parse(json); } catch (e) { return; }
+    if (!d.ok) return;
+    scoreDetail[d.id] = d;
+    renderScoreChip(); if (scoreOpen) renderScorePanel();
+  };
+  function shortScore(s) { return String(s || "").replace(/\/\d+ ov\)/, ")").replace(/ ov\)/, ")"); }
+  function cricketNeed(d) {
+    if (!d || !d.innings) return "";
+    var cur = null; d.innings.forEach(function (i) { if (i.batting) cur = i; });
+    if (!cur || !cur.target) return "";
+    var need = cur.target - cur.runs, left = cur.ballLimit ? cur.ballLimit - cur.balls : 0;
+    if (need <= 0) return "";
+    return cur.a + " need " + need + (left > 0 ? " off " + left + " balls" : "") + " · target " + cur.target;
+  }
+  function kickoff(m) {
+    var t = new Date(Date.parse(m.date)), today = new Date();
+    var hm = t.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: !PREFS.clock24 });
+    return (t.toDateString() === today.toDateString() ? "" : t.toLocaleDateString("en-IN", { weekday: "short" }) + " ") + hm;
+  }
+  function chipText(m) {
+    var t = m.teams || [], a = t[0] || {}, b = t[1] || {}, d = scoreDetail[m.id];
+    var icon = m.sport === "cricket" ? "🏏" : "⚽";
+    if (m.state === "pre") return icon + " " + esc(a.a) + " v " + esc(b.a) + ' <span class="dim">· ' + esc(kickoff(m)) + "</span>";
+    if (m.sport === "soccer") {
+      var tail = m.state === "in" ? (m.clock || m.status) : m.status;
+      return icon + " " + esc(a.a) + " " + esc(a.score) + "–" + esc(b.score) + " " + esc(b.a) + ' <span class="dim">· ' + esc(tail) + "</span>";
+    }
+    var parts = t.filter(function (x) { return x.score; }).map(function (x) { return esc(x.a) + " " + esc(shortScore(x.score)); });
+    var need = m.state === "in" ? cricketNeed(d) : "";
+    var tail2 = need ? need.replace(/^\S+ need/, "need") : m.state === "post" ? m.status : "";
+    return icon + " " + (parts.length ? parts.join(" · ") : esc(a.a) + " v " + esc(b.a)) + (tail2 ? ' <span class="dim">· ' + esc(tail2) + "</span>" : "");
+  }
+  // Two separate chips: cricket and football. Each opens its own summary.
+  function chipIds() {
+    if (true) return ["cw"]; // v1.12: scores live in the right column, not in chips
+    var ids = ["cw"];
+    SPORTS.forEach(function (sp) { if ($(CHIP_ID[sp]) && $(CHIP_ID[sp]).classList.contains("on")) ids.push(sp); });
+    return ids;
+  }
+  function renderScoreChip() {
+    if (!$("msccr")) return;
+    SPORTS.forEach(function (sp) {
+      var c = $(CHIP_ID[sp]), list = scoresOn() ? scoreList(sp) : [];
+      c.classList.toggle("on", list.length > 0);
+      if (!list.length) { c.innerHTML = ""; if (scoreOpen && openSport === sp) setScore(false); return; }
+      var m = scoreOpen && openSport === sp ? list[scoreSel] || list[0] : list[0];
+      c.innerHTML = (m.state === "in" ? '<i class="lv"></i>' : "") + "<span>" + chipText(m) + "</span>";
+    });
+    pos.mchip = Math.min(pos.mchip || 0, chipIds().length - 1);
+    renderSide();
+    var mini = $("mini");
+    ["small", "medium", "large"].forEach(function (x) { mini.classList.toggle("sc-" + x, PREFS.scores === x); });
+  }
+  function teamRow(t, cls) {
+    return '<div class="tm' + (cls ? " " + cls : "") + '">' + (t.logo ? '<img src="' + esc(t.logo) + '">' : "") + "<span>" + esc(t.n) + '</span><span class="sc">' + esc(t.score || "") + "</span></div>";
+  }
+  function renderScorePanel() {
+    var list = scoreList(), m = list[scoreSel], el = $("mspin");
+    if (!m) { el.innerHTML = ""; return; }
+    var d = scoreDetail[m.id], t = m.teams || [], h = [];
+    var head = esc(m.leagueName || "") + (m.state === "in" ? " · Live" : m.state === "pre" ? " · " + esc(kickoff(m)) : " · " + esc(m.sport === "soccer" ? m.status : "Result"));
+    var hint = (list.length > 1 ? "◀ more matches · ▶ widgets · " : "") + (hasBrowser() && m.link ? "OK opens full scorecard in browser" : "");
+    h.push('<div class="hd"><span>' + head + "</span><span>" + hint + "</span></div>");
+    if (m.sport === "soccer") {
+      var dt = d && d.teams && d.teams.length === 2 ? d.teams : t;
+      var a = t[0] || {}, b = t[1] || {};
+      h.push('<div><div class="big">' + (a.logo ? '<img src="' + esc(a.logo) + '">' : "") + "<span>" + esc(a.n) + '</span><span class="sc">' +
+        (m.state === "pre" ? "v" : esc(dt[0].score) + " – " + esc(dt[1].score)) + "</span><span>" + esc(b.n) + "</span>" + (b.logo ? '<img src="' + esc(b.logo) + '">' : "") + "</div>" +
+        '<div class="st" style="text-align:center">' + esc(m.state === "in" ? (d && d.clock) || m.clock || m.status : m.state === "pre" ? "Kick-off " + kickoff(m) : (d && d.status) || m.status) + "</div></div>");
+      var right = [];
+      if (d && d.events && d.events.length) {
+        d.events.forEach(function (e) {
+          var mark = e.kind === "red" ? "🟥" : "⚽", note = e.kind === "pen" ? " (pen)" : e.kind === "og" ? " (og)" : "";
+          right.push('<div class="ev' + (e.home ? "" : " r") + '"><span>' + (e.home ? esc(e.min) + " " + mark + " " + esc(e.who) + note : esc(e.who) + note + " " + mark + " " + esc(e.min)) + "</span></div>");
+        });
+      }
+      if (d && d.stats) d.stats.forEach(function (s) {
+        var hv = parseFloat(s.h) || 0, av = parseFloat(s.a) || 0, p = hv + av ? Math.round(hv / (hv + av) * 100) : 50;
+        right.push('<div class="bar"><span class="t">' + esc(s.t) + "</span><span>" + esc(s.h) + '</span><i style="--p:' + p + '%"></i><span>' + esc(s.a) + "</span></div>");
+      });
+      h.push("<div>" + (right.join("") || '<div class="st">' + (m.state === "pre" ? "Goals and stats appear here once the match starts." : "Loading…") + "</div>") + "</div>");
+    } else {
+      var rows = t.map(function (x) { return teamRow({ n: x.n, logo: x.logo, score: x.score }, x.score ? "" : "dimt"); }).join("");
+      var need = m.state === "in" ? cricketNeed(d) : "";
+      var status = d && d.status ? d.status : m.status;
+      h.push("<div>" + rows + (need ? '<div class="need">' + esc(need) + "</div>" : "") +
+        '<div class="st">' + esc(m.state === "pre" ? "Starts " + kickoff(m) : status) + "</div>" + (d && d.toss && m.state !== "post" ? '<div class="st">Toss: ' + esc(d.toss) + "</div>" : "") + "</div>");
+      // Batting and bowling for the current (or last) innings.
+      var cur = null;
+      if (d && d.innings && d.innings.length) { var bt = d.innings.filter(function (i) { return i.batting; })[0]; cur = bt || d.innings[d.innings.length - 1]; }
+      if (d && cur) {
+        var bats = d.bat.filter(function (x) { return x.period === cur.period && x.team === cur.a; }).sort(function (x, y) { return x.pos - y.pos; });
+        var notOut = bats.filter(function (x) { return !x.out; }), outs = bats.filter(function (x) { return x.out; }).sort(function (x, y) { return y.r - x.r; });
+        var showBats = notOut.concat(outs).slice(0, PREFS.scores === "large" ? 7 : 5);
+        var bowls = d.bowl.filter(function (x) { return x.period === cur.period && x.team !== cur.a; }).sort(function (x, y) { return y.now - x.now || y.w - x.w || x.r - y.r; }).slice(0, PREFS.scores === "large" ? 5 : 3);
+        var tb = '<div class="sub">' + esc(cur.team) + " batting" + (cur.rr ? " · RR " + esc(cur.rr) : "") + '</div><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr>' +
+          showBats.map(function (x) { return "<tr><td" + (x.now ? ' class="now"' : "") + ">" + esc(x.n) + (x.now === 2 ? " *" : "") + (x.out ? "" : x.now ? "" : " (not out)") + "</td><td>" + x.r + "</td><td>" + x.b + "</td><td>" + x.f + "</td><td>" + x.s + "</td></tr>"; }).join("") + "</table>";
+        var tw = bowls.length ? '<div class="sub">Bowling</div><table><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th></tr>' +
+          bowls.map(function (x) { return "<tr><td" + (x.now ? ' class="now"' : "") + ">" + esc(x.n) + "</td><td>" + esc(x.o) + "</td><td>" + x.m + "</td><td>" + x.r + "</td><td>" + x.w + "</td></tr>"; }).join("") + "</table>" : "";
+        h.push("<div>" + tb + tw + "</div>");
+      } else h.push('<div><div class="st">' + (m.state === "pre" ? "The scorecard appears here once play starts." : "Loading the scorecard…") + "</div></div>");
+    }
+    if (list.length > 1) h.push('<div class="dots">' + list.map(function (_, i) { return i === scoreSel ? "●" : "○"; }).join(" ") + "</div>");
+    el.innerHTML = '<div class="scard' + (sec === "mscp" ? " focus" : "") + '">' + h.join("") + "</div>";
+  }
+  var browserKnown = null;
+  function hasBrowser() { if (browserKnown === null) { try { browserKnown = NATIVE ? !!TV.hasBrowser() : true; } catch (e) { browserKnown = false; } } return browserKnown; }
+  function setScore(open, sport) {
+    if (open && scoreOpen && sport && sport !== openSport) { scoreOpen = false; }
+    if (open === scoreOpen) return;
+    if (open && cwOpen) setCw(false);
+    if (sport) openSport = sport;
+    scoreOpen = open; scoreSel = 0;
+    $("msp").classList.toggle("open", open);
+    $("mhero").classList.toggle("score", open);
+    renderMiniNp(); renderStrip(); renderSide();
+    if (open) { chime(); var m = scoreList()[0]; if (m && m.state !== "pre") { detailAsked[m.id] = 0; requestDetail(m); } renderScorePanel(); }
+    renderScoreChip();
+  }
+  function scoreSwitch(dir) {
+    var list = scoreList(); if (list.length < 2) return;
+    scoreSel = (scoreSel + dir + list.length) % list.length;
+    var m = list[scoreSel]; if (m.state !== "pre") requestDetail(m);
+    renderScorePanel(); renderScoreChip();
+  }
+  function scoreOkOpen() {
+    var m = scoreList()[scoreSel];
+    if (m && m.link && hasBrowser()) { if (NATIVE) TV.openUrl(m.link); else toast("Browser: " + m.link); }
+    else toast("No web browser on this TV. The summary above updates every 30 seconds while live.");
+  }
+
+  /* ================= Minimal: Now Playing card (v1.10) ================= */
+  var notifNoScreen = false;
+  window.onNotifAccess = function (ok) { if (ok === false) { notifNoScreen = true; renderMiniNp(); toast("This TV has no notification-access screen. Use the adb command shown on the card, once.", false); } };
+  // "play": song card; "ask": access is off; "": nothing to show.
+  // Hero: "ask" (access off), "play" (song), "idle" (nothing playing), "" (Now Playing hidden in settings).
+  function miniNpKind() {
+    if (!isMini() || !PREFS.np) return "";
+    var smart = PREFS.hero !== "music", hm = smart ? heroMatch() : null;
+    if (hm && hm.fresh) return "match";
+    if (media.granted && media.has && media.playing) return "play";
+    if (hm) return "match";
+    if (!media.granted) return "ask";
+    if (media.has) return "play";
+    if (smart && cwNext()) return "cw";
+    return "idle";
+  }
+  function miniNpControls() {
+    var k = miniNpKind();
+    if (k === "match") return ["details", "spotify"];
+    if (k === "cw") return ["resume", "spotify"];
+    if (k === "ask") return ["allow", "spotify"];
+    if (k === "idle") return ["spotify"];
+    return npControls().concat(["spotify"]);
+  }
+  function heroLyric() {
+    if (!lyr || !lyr.lines || lyr.key !== mediaKey()) return "";
+    var p = mediaPos(), cur = -1;
+    for (var i = 0; i < lyr.lines.length && lyr.lines[i].t <= p + 300; i++) cur = i;
+    return cur >= 0 ? lyr.lines[cur].text : "";
+  }
+  function renderMiniNp() {
+    var el = $("mnp"); if (!el) return;
+    var kind = miniNpKind();
+    $("mstage").style.visibility = kind || scoreOpen || $("mside").children.length ? "" : "hidden";
+    if (!kind) { setHtml(el, ""); if (sec === "mnp") sec = "mfav"; return; }
+    var ctl = miniNpControls(), sel = Math.min(pos.top, ctl.length - 1);
+    var btn = function (c, i) {
+      var cls = "b" + (i === sel ? " sel" : "");
+      if (c === "allow") return '<div class="' + cls + '">Turn on Now Playing</div>';
+      if (c === "spotify") return '<div class="' + cls + ' sp"><i></i>Open Spotify</div>';
+      if (c === "open") return '<div class="' + cls + '">Open Spotify</div>';
+      if (c === "lyrics") return '<div class="' + cls + '">Lyrics</div>';
+      if (c === "details") return '<div class="' + cls + '">Full score</div>';
+      if (c === "resume") return '<div class="' + cls + '">Resume</div>';
+      return '<div class="' + cls + '">' + (c === "toggle" ? (media.playing ? ICON.pause : ICON.play) : ICON[c]) + "</div>";
+    };
+    var ctlHtml = '<div class="ctl">' + ctl.map(btn).join("") + "</div>";
+    if (kind === "match") {
+      var hm = heroMatch(), L = matchLines(hm.sport, hm.m);
+      setHtml(el, '<div class="hnp match"><div class="aw"><div class="art sport">' + (hm.sport === "cricket" ? "🏏" : "⚽") + '</div></div><div class="meta"><div class="src">' + L.tag +
+        '</div><div class="msc">' + L.main + '</div><div class="art2">' + L.sub + "</div>" + ctlHtml + "</div></div>");
+      return;
+    }
+    if (kind === "cw") {
+      var w = cwNext(), wapp = appByPkg(w.pkg), wpic = w.poster ? ' style="background-image:url(' + esc(w.poster) + ')"' : "";
+      setHtml(el, '<div class="hnp cwh"><div class="aw"><div class="art wide"' + wpic + ">" + (w.poster ? "" : "▶") + '</div></div><div class="meta"><div class="src">Continue watching' + (wapp ? " · " + esc(wapp.label) : "") +
+        '</div><div class="ttl">' + esc(w.title) + '</div><div class="art2">' + esc([w.sub, w.left ? leftText(w.left) : ""].filter(Boolean).join(" · ")) +
+        '</div><div class="bar"><i style="width:' + Math.round((w.progress || 0) * 100) + '%"></i></div>' + ctlHtml + "</div></div>");
+      return;
+    }
+    if (kind === "ask") {
+      setHtml(el, '<div class="hnp"><div class="aw"><div class="art">♪</div></div><div class="meta"><div class="src">Now Playing is off</div>' +
+        '<div class="ttl">Let TV Home see what Spotify is playing</div><div class="art2">Needed for the song, lyrics and music colours. Reinstalling the app turns it off.</div>' +
+        (notifNoScreen ? '<div class="art2" style="font-size:.85vw">adb shell cmd notification allow_listener com.tejas.tvhome/com.tejas.tvhome.MediaListener</div>' : "") + ctlHtml + "</div></div>");
+      return;
+    }
+    if (kind === "idle") {
+      setHtml(el, '<div class="hnp"><div class="aw"><div class="art">♪</div></div><div class="meta"><div class="src">Spotify</div>' +
+        '<div class="ttl">Nothing playing</div><div class="art2">Start a song and it shows up here, with lyrics.</div>' + ctlHtml + "</div></div>");
+      return;
+    }
+    var art = media.art ? ' style="background-image:url(' + media.art + ')"' : "";
+    setHtml(el, '<div class="hnp' + (media.playing ? " playing" : "") + '"><div class="aw"><div class="glow"' + art + '></div><div class="art"' + art + ">" + (media.art ? "" : "♪") + '</div></div><div class="meta">' +
+      '<div class="src"><span class="eq"><i></i><i></i><i></i><i></i></span>' + esc(srcName(media.pkg)) + (media.playing ? " · playing" : " · paused") + "</div>" +
+      '<div class="ttl">' + esc(media.title || "Unknown title") + '</div><div class="art2">' + esc(media.artist || "") + "</div>" +
+      '<div class="lyl" id="mlyl">' + heroLyricHtml() + '</div><div class="bar"><i id="mnpbar"></i></div>' + ctlHtml + "</div></div>");
+    tickBar();
+  }
+  // Current lyric line and progress, once a second while the home screen is showing.
+  setInterval(function () {
+    if (!isMini() || mode !== "nav" || !media.has) return;
+    updHeroLyric();
+    tickBar();
+  }, 1000);
+  function miniNpPress() {
+    var ctl = miniNpControls(), c = ctl[Math.min(pos.top, ctl.length - 1)];
+    if (c === "allow") { if (NATIVE) TV.openNotificationAccess(); else window.onNotifAccess(false); return; }
+    if (c === "spotify") { if (NATIVE) TV.openMusicApp(); else toast("Open Spotify"); return; }
+    if (c === "details") { var hm = heroMatch(); if (hm) setScore(true, hm.sport); return; }
+    if (c === "resume") { var w = cwNext(); if (w) { if (NATIVE) TV.openWatchNext(w.id); else toast("Open: " + w.title); } return; }
+    npPress();
+  }
+  // Right column: one card per sport with a match today, then the weather.
+  function sideItems() {
+    var out = [];
+    if (scoresOn()) SPORTS.forEach(function (sp) { var l = scoreList(sp); if (l.length) out.push({ t: sp, m: l[0], n: l.length }); });
+    return out;
+  }
+  function renderSide() {
+    var el = $("mside"); if (!el) return;
+    var items = sideItems(), h = [];
+    items.forEach(function (it, i) {
+      var m = scoreOpen && openSport === it.t ? scoreList(it.t)[scoreSel] || it.m : it.m, L = matchLines(it.t, m);
+      var tag = L.tag + (it.n > 1 ? " · " + it.n + " matches" : ""), main = L.main, sub = L.sub;
+      h.push('<div class="scc' + (scoreOpen && openSport === it.t ? " open" : "") + '"><div class="tg">' + tag + '</div><div class="mn">' + main + '</div><div class="sb2">' + sub + "</div></div>");
+    });
+    if (PREFS.weather && lastWx) {
+      var aq = lastWx.aqi != null && isFinite(lastWx.aqi) ? "AQI " + Math.round(lastWx.aqi) + " · " : "";
+      h.push('<div class="scc wx" data-nf="1">' + wxIcon(lastWx.code, lastWx.day) + '<div><div class="mn" style="margin:0">' + Math.round(lastWx.temp) + "° " + esc(WMO[lastWx.code] || "") +
+        '</div><div class="sb2">' + aq + "H " + Math.round(lastWx.max) + "° L " + Math.round(lastWx.min) + "°</div></div></div>");
+    }
+    setHtml(el, h.join(""));
+    sideList = items;
+    pos.mside = Math.min(pos.mside || 0, Math.max(0, items.length - 1));
+    if (sec === "mside" && !items.length) sec = "mnp";
+    var st = $("mstage"); if (st) st.style.visibility = miniNpKind() || scoreOpen || h.length ? "" : "hidden";
+  }
+  var sideList = [];
+  // Tag, main line and sub line for one match: used by the score cards, the hero and the ambient screen.
+  function matchLines(sport, m) {
+    var t = m.teams || [], a = t[0] || {}, b = t[1] || {}, d = scoreDetail[m.id], main, sub;
+    var tag = (m.state === "in" ? '<i class="lv"></i>' : "") + (sport === "cricket" ? "🏏 " : "⚽ ") + esc(m.leagueName || "");
+    if (sport === "soccer") {
+      main = m.state === "pre" ? esc(a.n) + " v " + esc(b.n) : esc(a.n) + " " + esc(a.score) + " – " + esc(b.score) + " " + esc(b.n);
+      sub = m.state === "pre" ? "Kick-off " + esc(kickoff(m)) : m.state === "in" ? esc(m.clock || m.status) : esc(m.status);
+    } else {
+      // Live: the batting side's score big, the chase (runs needed, target) underneath.
+      var scored = t.filter(function (x) { return x.score; }), last = scored[scored.length - 1], first = scored.length > 1 ? scored[0] : null;
+      main = m.state === "pre" || !last ? esc(a.n) + " v " + esc(b.n) : esc(last.a) + " " + esc(shortScore(last.score)) + (m.state === "post" && first ? " · " + esc(first.a) + " " + esc(shortScore(first.score)) : "");
+      var need = m.state === "in" ? cricketNeed(d) : "";
+      sub = m.state === "pre" ? "Starts " + esc(kickoff(m)) : m.state === "in" ? esc(need ? need.replace(/^\S+ /, "") : first ? "v " + first.a + " " + shortScore(first.score) : m.status) : esc(m.status);
+    }
+    return { tag: tag, main: main, sub: sub };
+  }
+
+  // Album art, tiny and blurred, over the wallpaper; crossfades on track change.
+  var mtFront = "mtA", mtArt = null;
+  function applyMiniTint() {
+    if (!$("mtA")) return;
+    var want = isMini() && PREFS.tint && media.has && media.art ? media.art : null;
+    $("mtshade").classList.toggle("on", !!want);
+    if (want === mtArt) return;
+    mtArt = want;
+    var back = mtFront === "mtA" ? "mtB" : "mtA";
+    if (want) { $(back).style.backgroundImage = "url(" + want + ")"; $(back).classList.add("on"); }
+    $(mtFront).classList.remove("on");
+    mtFront = back;
+  }
+
+
+  /* ================= 1.15: diagnostics and speed helpers ================= */
+  // Errors reported here reach TV Home's Diagnostics (the app records console errors).
+  function report(where, e) { try { console.error(where + ": " + (e && e.message ? e.message : e)); } catch (x) {} }
+  // Sets innerHTML only when it changed, so an identical redraw costs no layout or repaint.
+  function setHtml(el, html) { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } }
+  var perf = { maxKey: 0, lastLog: 0 };
+  // Key press to the next drawn frame. Slow ones (over 150 ms) are logged, at most twice a minute.
+  function perfKey() {
+    var t0 = performance.now();
+    requestAnimationFrame(function () {
+      var d = performance.now() - t0;
+      if (d > perf.maxKey) perf.maxKey = d;
+      if (d > 150 && NATIVE && TV.logPerf && Date.now() - perf.lastLog > 30000) {
+        perf.lastLog = Date.now(); TV.logPerf("slowkey", "key to frame " + Math.round(d) + " ms (" + mode + "/" + sec + ")");
+      }
+    });
+  }
+  function openDiag() { mode = "diag"; drawDiag(); }
+  function drawDiag() {
+    var d = {};
+    try { d = NATIVE ? JSON.parse(TV.getDiagnostics()) : { version: "preview", device: "Desktop browser", uptimeMin: 0, firstPaintMs: Math.round(performance.now()), events: [] }; } catch (e) { report("diag", e); }
+    var rows = [["Version", d.version], ["Device", d.device], ["Running for", (d.uptimeMin || 0) + " min"],
+      ["Time to first screen", d.firstPaintMs >= 0 ? d.firstPaintMs + " ms" : "not measured"], ["Worst freeze", d.worstStallMs ? d.worstStallMs + " ms" : "none"],
+      ["Slowest key press", Math.round(perf.maxKey) + " ms"], ["Memory", d.pssMb != null ? d.pssMb + " MB" : "?"],
+      ["Now Playing access", d.notifAccess ? "On" : "Off"], ["Phone page", server && server.running ? serverUrl() + "/diag" : "Off"]];
+    var ev = (d.events || []).slice().reverse();
+    overlay('<div class="menu set diag"><div class="mt">Diagnostics</div><div class="ms">▲ ▼ scroll · OK clears the list · Back closes</div><div class="slist" id="slist">' +
+      rows.map(function (r) { return '<div class="srow"><span>' + r[0] + '</span><span class="v">' + esc(String(r[1] == null ? "?" : r[1])) + "</span></div>"; }).join("") +
+      '<div class="sgrp">Recent problems (' + ev.length + ")</div>" +
+      (ev.length ? ev.map(function (e) { return '<div class="drow"><b>' + esc(e.t) + " · " + esc(e.kind) + (e.n > 1 ? " ×" + e.n : "") + "</b>" + esc(e.msg) + "</div>"; }).join("")
+                 : '<div class="drow">None recorded.</div>') +
+      (d.lastCrash ? '<div class="sgrp">Last crash</div><div class="drow"><pre>' + esc(d.lastCrash.slice(0, 1500)) + "</pre></div>" : "") + "</div></div>");
+  }
+  // Android is short of memory: drop what can be rebuilt.
+  window.onTrim = function (level) {
+    if (!cwOpen && $("mcwrow")) $("mcwrow").innerHTML = "";
+    if (mode !== "all" && mode !== "search" && $("msheet")) $("msheet").innerHTML = "";
+    wallCache = {}; miniDark = null; applyMiniTheme();
+  };
+
+  /* ================= 1.16: smart hero, karaoke lyrics, ambient screen, wallpaper ================= */
+  var alertInfo = null, wnAskedAt = 0;
+  var wallUrl = NATIVE && TV.wallpaperUrl ? TV.wallpaperUrl() : "";
+  function heroMatch() {
+    if (!scoresOn() || !scores.matches.length) return null;
+    if (alertInfo && Date.now() - alertInfo.at < 120000) {
+      var am = scores.matches.filter(function (m) { return m.id === alertInfo.id; })[0];
+      if (am) return { m: am, sport: am.sport, fresh: true };
+    }
+    for (var i = 0; i < SPORTS.length; i++) { var l = scoreList(SPORTS[i]); if (l[0] && l[0].state === "in") return { m: l[0], sport: SPORTS[i] }; }
+    return null;
+  }
+  function cwNext() { var w = wn && wn.granted && wn.items ? wn.items[0] : null; return w || null; }
+
+  // LRCLIB gives a time per line, not per word: each line fills from left to right over its own length.
+  function lyricFrac(ahead) {
+    if (!lyr || !lyr.lines || lyr.key !== mediaKey()) return null;
+    var p = mediaPos() + 300, cur = -1;
+    for (var i = 0; i < lyr.lines.length && lyr.lines[i].t <= p; i++) cur = i;
+    if (cur < 0) return null;
+    var a = lyr.lines[cur].t, b = cur + 1 < lyr.lines.length ? lyr.lines[cur + 1].t : a + 5000;
+    return { i: cur, text: lyr.lines[cur].text, f: Math.max(0, Math.min(1, (p + (ahead || 0) - a) / Math.max(500, b - a))) };
+  }
+  function clipFor(f) { return "inset(0 " + (100 - f * 100).toFixed(1) + "% 0 0)"; }
+  function karaoke(text, f) { var t = esc(text); return '<span class="k"><b>' + t + '</b><u style="clip-path:' + clipFor(f) + '">' + t + "</u></span>"; }
+  function heroLyricHtml() { var lf = lyricFrac(0); return lf && lf.text ? karaoke(lf.text, lf.f) : esc(heroLyric()); }
+  function updHeroLyric() {
+    var l = $("mlyl"); if (!l) return;
+    var lf = lyricFrac(1000), key = lf ? lf.i + "|" + lyr.key : "plain|" + heroLyric();
+    if (l.__k !== key) { l.__k = key; l.innerHTML = lf && lf.text ? karaoke(lf.text, lyricFrac(0).f) : esc(heroLyric()); return; }
+    var u = l.querySelector("u"); if (u && lf) u.style.clipPath = clipFor(lf.f);
+  }
+
+  // Ambient screen: after the chosen idle time on Home. Clock, date, weather, and the song or live score.
+  // It drifts a little every minute and dims at night, so nothing sits still on the panel.
+  var ambOn = false;
+  setInterval(function () {
+    var mins = +PREFS.amb;
+    if (!ambOn && mins > 0 && mode === "nav" && isMini() && Date.now() - lastKeyAt >= mins * 60000) openAmb();
+    else if (ambOn) drawAmb();
+  }, 15000);
+  function openAmb() { ambOn = true; mode = "ambient"; drawAmb(); }
+  function closeAmb() { ambOn = false; $("amb").className = ""; mode = "nav"; lastKeyAt = Date.now(); paint(); }
+  function drawAmb() {
+    var d = new Date(), h = d.getHours(), mi = Math.floor(Date.now() / 60000);
+    var tm = PREFS.clock24 ? pad(h) + ":" + pad(d.getMinutes()) : ((h % 12) || 12) + ":" + pad(d.getMinutes());
+    var row = "", hm = heroMatch();
+    if (media.has && media.playing) row = '<div class="row">' + (media.art ? '<div class="a" style="background-image:url(' + media.art + ')"></div>' : "") +
+      "<div>" + esc(media.title || "") + '<div class="s">' + esc(media.artist || "") + "</div></div></div>";
+    else if (hm) { var L = matchLines(hm.sport, hm.m); row = '<div class="row"><div>' + L.main + '<div class="s">' + L.tag + " · " + L.sub + "</div></div></div>"; }
+    var wx = PREFS.weather && lastWx ? Math.round(lastWx.temp) + "° " + esc(WMO[lastWx.code] || "") : "";
+    var day = d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+    var bg = media.has && media.art ? ' style="background-image:url(' + media.art + ')"' : "";
+    // Position from the minute, so it holds still within a minute and moves on the next.
+    var dx = ((mi * 37) % 9) - 4, dy = ((mi * 53) % 7) - 3;
+    var el = $("amb");
+    el.className = "show" + (h >= 23 || h < 6 ? " night" : "");
+    setHtml(el, '<div class="bg"' + bg + '></div><div class="in" style="transform:translate(' + dx + "vw," + dy + 'vh)"><div class="tm">' + tm + '</div><div class="dt">' +
+      esc(day) + (wx ? " · " + wx : "") + "</div>" + row + "</div>");
+  }
+
+  // The native side owns the photo file; re-read it in case a change message was missed while paused.
+  function syncWallpaper() {
+    if (!NATIVE || !TV.wallpaperUrl) return;
+    var u = TV.wallpaperUrl() || "";
+    if (u !== wallUrl) window.onWallpaper(u, true);
+  }
+  setInterval(function () { if (mode === "nav") syncWallpaper(); }, 20000);
+  window.onWallpaper = function (url, quiet) {
+    wallUrl = url || "";
+    if (wallUrl) PREFS.mwall = "custom"; else if (PREFS.mwall === "custom") PREFS.mwall = "mountains";
+    save("prefs", PREFS); miniWall = null; miniDark = null; applyMiniTheme();
+    if (!quiet) toast(wallUrl ? "New wallpaper from your phone." : "Back to the built-in wallpaper.");
+  };
+
+  /* ================= 1.16: wicket and goal alerts ================= */
+  var seenEvt = {};
+  function wkts(score) {
+    var m = /(\d+)\/(\d+)/.exec(score || ""); if (m) return +m[2];
+    return /^\s*\d+\s*($|\()/.test(score || "") ? 10 : null; // "245" with no wickets shown = all out
+  }
+  function scoreAlerts(oldList, newList) {
+    if (PREFS.alerts === "off" || !oldList || !oldList.length) return;
+    var old = {}; oldList.forEach(function (m) { old[m.id] = m; });
+    newList.forEach(function (m) {
+      var o = old[m.id]; if (!o) return;
+      if (m.sport === "cricket" && PREFS.alerts === "india" && m.tag !== "india") return;
+      var t = m.teams || [], ot = o.teams || [], msg = null;
+      if (m.sport === "soccer") {
+        for (var i = 0; i < t.length; i++) {
+          var ns = parseInt(t[i].score, 10), os = parseInt((ot[i] || {}).score, 10);
+          if (isFinite(ns) && isFinite(os) && ns > os && t.length > 1)
+            msg = ["⚽ Goal! " + t[i].n, t[0].n + " " + t[0].score + " – " + t[1].score + " " + t[1].n + (m.clock ? " · " + m.clock : "")];
+        }
+      } else {
+        for (var j = 0; j < t.length; j++) {
+          var nw = wkts(t[j].score), ow = wkts((ot[j] || {}).score);
+          if (nw != null && ow != null && nw > ow) msg = ["🏏 Wicket! " + (t[j].a || t[j].n) + " " + shortScore(t[j].score), m.leagueName || ""];
+        }
+      }
+      if (!msg && o.state === "in" && m.state === "post") msg = [m.sport === "cricket" ? "🏏 Result" : "⚽ Full time", m.status || ""];
+      if (!msg) return;
+      var key = m.id + "|" + msg[0] + "|" + msg[1]; if (seenEvt[key]) return; seenEvt[key] = 1;
+      alertInfo = { id: m.id, sport: m.sport, at: Date.now() };
+      showAlert(msg[0], msg[1]);
+    });
+  }
+  // Hands the alert settings to the background watcher that draws banners over other apps.
+  function pushAlertConfig() {
+    if (!NATIVE || !TV.setAlertConfig) return;
+    TV.setAlertConfig(JSON.stringify({ mode: scoresOn() ? PREFS.alerts : "off", overlay: !!PREFS.alertsOver, opts: scoreOpts() }));
+  }
+  function showAlert(a, b) {
+    var el = $("alert"); if (!el) return;
+    el.innerHTML = esc(a) + (b ? "<small>" + esc(b) + "</small>" : ""); el.className = "show";
+    clearTimeout(el.__t); el.__t = setTimeout(function () { el.className = ""; }, 6000);
+    if (ambOn) drawAmb();
+  }
+
+  /* ================= 1.16: phone remote, TV inputs ================= */
+  window.onRemoteSearch = function (text) {
+    if (ambOn) closeAmb();
+    if (mode === "lyrics") closeLyrics();
+    if (mode === "menu" || mode === "settings" || mode === "diag" || mode === "hidden") { overlay(""); mode = "nav"; }
+    if (!isMini()) { if (NATIVE) TV.searchEverywhere(text); return; }
+    if (mode !== "search") { if (mode === "all") closeSheet(); openSearch(); }
+    srch.q = text; $("sq").value = text; queueTitles(); drawResults();
+    srch.sel = Math.min(1, srch.items.length - 1); paintSearch();
+  };
+  var tvInputs = [];
+  try { tvInputs = NATIVE && TV.tvInputs ? JSON.parse(TV.tvInputs()) : []; } catch (e) { report("inputs", e); }
+  if (tvInputs.length) MBTNS.splice(2, 0, { id: "inputs", ic: "input", t: "TV inputs" });
+  function openInputs() {
+    menuFor = { sec: "inputs", label: "TV inputs" };
+    menuItems = tvInputs.map(function (x) { return { id: "in", t: esc(x.label), inp: x }; }).concat([{ id: "cancel", t: "Cancel" }]);
+    mode = "menu"; menuSel = 0; drawMenu();
+  }
+
+  /* ================= Preview data (desktop browser only) ================= */
+  var MOCK = {
+    quotes: {
+      NIFTY: { price: 25921.8, prev: 25719.4, spark: [25719, 25760, 25745, 25801, 25790, 25835, 25858, 25921] },
+      USDINR: { price: 92.42, prev: 92.66, spark: [92.66, 92.6, 92.55, 92.5, 92.47, 92.42] },
+      GOLD: { price: 3743.7, prev: 3755.3, spark: [3755, 3750, 3748, 3752, 3746, 3743] },
+      SILVER: { price: 43.68, prev: 44.44, spark: [44.4, 44.2, 44.0, 43.9, 43.8, 43.68] },
+      CRUDE: { price: 77.2, prev: 82.12, spark: [82.1, 80.5, 79.2, 78.4, 77.6, 77.2] }
+    },
+    weather: { temp: 23.6, code: 2, day: 0, max: 29.4, min: 15.8, rain: 0, aqi: 112 },
+    media: { granted: true, has: true, pkg: "com.spotify.tv.android", title: "Kesariya", artist: "Arijit Singh, Pritam", playing: true, pos: 61000, dur: 268000, speed: 1 },
+    homes: [{ pkg: "com.google.android.apps.tv.launcherx", cls: "x", label: "Google TV Home" }],
+    apps: ["Netflix", "Crunchyroll", "DAZN", "FanCode", "IMOU", "JioHotstar", "JOJO", "MagiConnect", "Media Player", "Prime Video", "Spotify", "YouTube", "Zee5", "SonyLIV"]
+      .map(function (n, i) { var c = ["#e50914", "#f47521", "#111", "#ff5a00", "#ff8a00", "#2a40ff", "#f26b22", "#c0392b", "#6d4fd6", "#1aa3e8", "#1db954", "#ff0033", "#8e3ad6", "#333"][i];
+        return { pkg: "p" + i, label: n, glyph: n[0], bg: c }; }),
+    watch: [{ id: "a1", title: "Panchayat S4", service: "Prime Video" }, { id: "a2", title: "Stranger Things 5", service: "Netflix" },
+            { id: "a3", title: "The Family Man", service: "Prime Video" }, { id: "a4", title: "Kota Factory", service: "Netflix" },
+            { id: "a5", title: "Special Ops", service: "JioHotstar" }, { id: "a6", title: "Scam 1992", service: "SonyLIV" }],
+    server: { ip: "192.168.1.20", port: 8765, pin: "123456", running: true },
+    watchNext: { supported: true, granted: true, items: [
+      { id: "1", title: "Panchayat", sub: "S4 E3", pkg: "p9", progress: 0.42, left: 1920000, when: Date.now() - 3600000 },
+      { id: "2", title: "Stranger Things", sub: "S5 E1", pkg: "p0", progress: 0.8, left: 780000, when: Date.now() - 86400000 },
+      { id: "3", title: "The Night Manager", sub: "", pkg: "p5", progress: 0.15, left: 7020000, when: Date.now() - 2 * 86400000 } ] },
+    lyrics: { key: "Kesariya|Arijit Singh, Pritam", synced: "[00:50.00] (preview) first lyric line\n[00:55.00] (preview) second lyric line\n[01:00.00] (preview) third lyric line\n[01:05.00] (preview) fourth lyric line\n[01:10.00] (preview) fifth lyric line\n[01:15.00] (preview) sixth lyric line" }
+  };
+
+  MOCK.scores = { ok: true, at: Date.now(), matches: [
+    { sport: "cricket", league: "24286", leagueName: "Sri Lanka tour of India", tag: "india", id: "c1", state: "in", status: "Live", date: new Date(Date.now() - 4 * 3600000).toISOString(), link: "https://www.espn.in/cricket/",
+      teams: [{ n: "Sri Lanka", a: "SL", score: "281/8 (50/50 ov)" }, { n: "India", a: "IND", score: "245/3 (38.2/50 ov)" }] },
+    { sport: "soccer", league: "eng.1", leagueName: "Premier League", tag: "eng.1", id: "f1", state: "in", status: "67'", clock: "67'", date: new Date(Date.now() - 3600000).toISOString(), link: "https://www.espn.in/football/",
+      teams: [{ n: "Brighton", a: "BHA", score: "2" }, { n: "Ipswich", a: "IPS", score: "0" }] },
+    { sport: "soccer", league: "esp.1", leagueName: "LALIGA", tag: "esp.1", id: "f2", state: "pre", status: "Scheduled", date: new Date(Date.now() + 5 * 3600000).toISOString(),
+      teams: [{ n: "Real Madrid", a: "RMA", score: "" }, { n: "Sevilla", a: "SEV", score: "" }] },
+    { sport: "cricket", league: "8044", leagueName: "Australia v England", tag: "intl", id: "c2", state: "post", status: "Australia won by 6 wickets", date: new Date(Date.now() - 9 * 3600000).toISOString(),
+      teams: [{ n: "England", a: "ENG", score: "187/7 (20/20 ov)" }, { n: "Australia", a: "AUS", score: "190/4 (18.3/20 ov)", win: true }] } ] };
+  MOCK.scoreDetail = {
+    c1: { ok: true, id: "c1", state: "in", status: "India need 37 runs in 70 balls", toss: "Sri Lanka, elected to bat first",
+      innings: [{ period: 1, team: "Sri Lanka", a: "SL", runs: 281, wkts: 8, overs: "50", target: 0, batting: false, rr: "5.62", ballLimit: 300, balls: 300 },
+                { period: 2, team: "India", a: "IND", runs: 245, wkts: 3, overs: "38.2", target: 282, batting: true, rr: "6.39", ballLimit: 300, balls: 230 }],
+      bat: [{ period: 2, team: "IND", n: "Batter One", r: 88, b: 79, f: 9, s: 2, out: false, pos: 3, now: 2 }, { period: 2, team: "IND", n: "Batter Two", r: 41, b: 37, f: 4, s: 1, out: false, pos: 5, now: 1 },
+            { period: 2, team: "IND", n: "Batter Three", r: 64, b: 58, f: 7, s: 1, out: true, pos: 1, now: 0 }, { period: 2, team: "IND", n: "Batter Four", r: 22, b: 30, f: 2, s: 0, out: true, pos: 2, now: 0 }],
+      bowl: [{ period: 2, team: "SL", n: "Bowler One", o: "7.2", m: 0, r: 44, w: 1, now: 1 }, { period: 2, team: "SL", n: "Bowler Two", o: "8", m: 1, r: 39, w: 2, now: 0 }, { period: 2, team: "SL", n: "Bowler Three", o: "6", m: 0, r: 41, w: 0, now: 0 }] },
+    f1: { ok: true, id: "f1", state: "in", status: "67'", clock: "67'", teams: [{ n: "Brighton", score: "2" }, { n: "Ipswich", score: "0" }],
+      events: [{ min: "36'", kind: "goal", home: true, who: "Player A" }, { min: "59'", kind: "pen", home: true, who: "Player B" }, { min: "61'", kind: "red", home: false, who: "Player C" }],
+      stats: [{ t: "Possession %", h: "64", a: "36" }, { t: "Shots", h: "14", a: "5" }, { t: "On target", h: "6", a: "1" }] } };
+
+  /* ================= Boot ================= */
+  applyPrefs();
+  renderMedia();
+  playEntry();
+  if (NATIVE) {
+    // Show the last known apps straight away; the fresh list replaces it a moment later.
+    var cachedApps = load("appsCache", null);
+    if (cachedApps && cachedApps.length) { allApps = cachedApps; buildApps(); }
+    TV.requestApps(); TV.requestMedia(); TV.requestWatchlist();
+  } else {
+    allApps = MOCK.apps; buildApps();
+    window.onServerInfo(JSON.stringify(MOCK.server));
+    watch = load("mockWatch", MOCK.watch); renderWatch();
+    window.onMedia(JSON.stringify(MOCK.media));
+  }
+  refreshQuotes(); refreshWeather();
+  if (NATIVE) {
+    if (!PREFS.phone && TV.setPhonePage) TV.setPhonePage(false);
+    pushAlertConfig();
+    if (isMini()) { wnAskedAt = Date.now(); TV.requestWatchNext(); }
+  }
+  requestAnimationFrame(function () { setTimeout(function () { if (NATIVE && TV.firstPaint) TV.firstPaint(performance.now()); }, 0); });
+  setInterval(refreshQuotes, QUOTES_MS);
+  setInterval(refreshWeather, WEATHER_MS);
+})();
+</script>
+</body>
+</html>
