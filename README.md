@@ -22,8 +22,9 @@ The UI is `app/src/main/assets/index.html`. Open it in a desktop browser to prev
 - App search and per-app search for Netflix and YouTube.
 
 **Live info**
-- Cricket: all international matches (runs, overs, target), from ESPN.
-- Football: Premier League, La Liga and Champions League scores.
+- Cricket from ESPN: India matches only, or all international teams. When India isn't playing, the card hides.
+- Football: Premier League, La Liga and Champions League scores, with a Show/Hide switch.
+- Hold OK on a score card for these options. Animated cricket and football badges appear on the score detail.
 - Pressing OK on a score card opens a summary. It can switch between matches.
 - Optional score banners that appear over other apps: wickets, goals and results.
 - Weather and AQI, from Open-Meteo, for a city you pick in settings.
