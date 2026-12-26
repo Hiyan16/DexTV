@@ -23,8 +23,8 @@ android {
         applicationId = "com.tejas.tvhome"
         minSdk = 21
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.24"
+        versionCode = 26
+        versionName = "1.25"
     }
 
     signingConfigs {

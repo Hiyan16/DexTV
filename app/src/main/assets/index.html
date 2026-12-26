@@ -2153,14 +2153,19 @@
   var TAG_RANK = { india: 0, intl: 1, "uefa.champions": 2, "eng.1": 3, "esp.1": 4 };
   var openSport = "cricket", SPORTS = ["cricket", "soccer"], CHIP_ID = { cricket: "msccr", soccer: "mscfb" };
   // Live first, then today's upcoming (soonest), then recent results (latest). Older and far-off matches are left out.
+  // v1.24: India-only cricket and a football on/off switch keep minor matches out of the widgets, the hero and alerts.
+  function matchAllowed(m) {
+    if (!m) return false;
+    if (m.sport === "cricket" && (PREFS.crTeams === "india" || !PREFS.scCricket) && m.tag !== "india") return false;
+    if (m.sport === "soccer" && !PREFS.fbShow) return false;
+    return true;
+  }
   function scoreList(sport) {
     sport = sport || openSport;
     var now = Date.now(), live = [], pre = [], post = [];
     scores.matches.forEach(function (m) {
       if (m.sport !== sport) return;
-      // v1.24: India-only cricket and a football on/off switch keep minor matches out of the widgets and the hero.
-      if (sport === "cricket" && (PREFS.crTeams === "india" || !PREFS.scCricket) && m.tag !== "india") return;
-      if (sport === "soccer" && !PREFS.fbShow) return;
+      if (!matchAllowed(m)) return;
       var t = Date.parse(m.date) || 0;
       if (m.state === "in") live.push(m);
       else if (m.state === "pre" && t - now < 18 * 3600000 && t - now > -6 * 3600000) pre.push(m);
@@ -2559,7 +2564,7 @@
     if (!scoresOn() || !scores.matches.length) return null;
     if (alertInfo && Date.now() - alertInfo.at < 120000) {
       var am = scores.matches.filter(function (m) { return m.id === alertInfo.id; })[0];
-      if (am) return { m: am, sport: am.sport, fresh: true };
+      if (am && matchAllowed(am)) return { m: am, sport: am.sport, fresh: true };
     }
     for (var i = 0; i < SPORTS.length; i++) { var l = scoreList(SPORTS[i]); if (l[0] && l[0].state === "in") return { m: l[0], sport: SPORTS[i] }; }
     return null;
@@ -2639,6 +2644,7 @@
     newList.forEach(function (m) {
       var o = old[m.id]; if (!o) return;
       if (m.sport === "cricket" && PREFS.alerts === "india" && m.tag !== "india") return;
+      if (!matchAllowed(m)) return;
       var t = m.teams || [], ot = o.teams || [], msg = null;
       if (m.sport === "soccer") {
         for (var i = 0; i < t.length; i++) {
