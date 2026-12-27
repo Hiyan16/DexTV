@@ -872,6 +872,8 @@ public class HomeActivity extends Activity {
                         .putString("mode", mode)
                         .putBoolean("overlay", o.optBoolean("overlay", true))
                         .putString("opts", o.optJSONObject("opts") == null ? "{}" : o.optJSONObject("opts").toString())
+                        .putInt("secs", Math.max(3, Math.min(60, o.optInt("secs", 10))))
+                        .putBoolean("sixes", o.optBoolean("sixes", true))
                         .apply();
             } catch (Exception e) {
                 Diag.log("js", "setAlertConfig: " + e.getMessage());

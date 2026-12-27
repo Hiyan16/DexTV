@@ -710,6 +710,8 @@
     { k: "scEpl", g: "Scores", t: "Football: Premier League", o: [[true, "On"], [false, "Off"]] },
     { k: "scLaliga", g: "Scores", t: "Football: La Liga", o: [[true, "On"], [false, "Off"]] },
     { k: "scUcl", g: "Scores", t: "Football: Champions League", o: [[true, "On"], [false, "Off"]] },
+    { k: "alertSecs", g: "Scores", t: "Alert stays on screen", o: [[10, "10 seconds"], [4, "4 seconds"], [6, "6 seconds"], [15, "15 seconds"], [20, "20 seconds"], [30, "30 seconds"]] },
+    { k: "alertSixes", g: "Scores", t: "Cricket: alert on sixes", o: [[true, "On"], [false, "Off"]] },
     { k: "alerts", g: "Scores", t: "Wicket and goal alerts", o: [["india", "India matches + football"], ["all", "All followed matches"], ["off", "Off"]] },
     { k: "alertsOver", g: "Scores", t: "Alerts over other apps", o: [[true, "On (corner banner)"], [false, "Off"]] },
     { k: "lyricsAuto", g: "Music", t: "Lyrics page", o: [[30, "Auto after 30 s idle"], [90, "Auto after 90 s idle"], [0, "Only from Now Playing"]] },
@@ -796,7 +798,7 @@
       toast((d.k === "openWith" ? "Nuvio" : "SmartTube") + " isn't installed, so TV Home keeps using " + (d.k === "openWith" ? "the streaming apps." : "YouTube."));
     if (d.k === "city") { save("lastWxAt", 0); refreshWeather(); }
     if (d.k === "phone" && NATIVE && TV.setPhonePage) TV.setPhonePage(!!PREFS.phone);
-    if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout|crTeams|fbShow)$/.test(d.k)) { pushAlertConfig(); scoreFilterChanged(); }
+    if (/^(alerts|alertsOver|scores|scCricket|scEpl|scLaliga|scUcl|layout|crTeams|fbShow|alertSecs|alertSixes)$/.test(d.k)) { pushAlertConfig(); scoreFilterChanged(); }
     if (d.k === "mwall" && PREFS.mwall === "custom" && !wallUrl) toast("Upload a photo on the phone page first: " + serverUrl() + "/wallpaper");
     drawSettings();
   }
@@ -2243,6 +2245,7 @@
   window.onScoreDetail = function (json) {
     var d; try { d = JSON.parse(json); } catch (e) { return; }
     if (!d.ok) return;
+    try { sixAlert(scoreDetail[d.id], d); } catch (e) { report("six alert", e); }
     scoreDetail[d.id] = d;
     renderScoreChip(); if (scoreOpen) renderScorePanel();
   };
@@ -2692,15 +2695,32 @@
       showAlert(msg[0], msg[1]);
     });
   }
+  // v1.28: a six by a batter who's in now (the summary's per-batter sixes went up since the last update).
+  function sixAlert(old, d) {
+    if (!old || !old.bat || !d.bat || PREFS.alerts === "off" || !PREFS.alertSixes || !scoresOn()) return;
+    var m = scores.matches.filter(function (x) { return x.id === d.id; })[0];
+    if (!m || m.sport !== "cricket" || m.state !== "in" || !matchAllowed(m)) return;
+    if (PREFS.alerts === "india" && m.tag !== "india") return;
+    var before = {}; old.bat.forEach(function (b) { before[b.period + "|" + b.n] = b.s || 0; });
+    d.bat.forEach(function (b) {
+      var k = b.period + "|" + b.n, was = before[k];
+      if (was == null || !(b.s > was)) return;
+      var t = (m.teams || []).filter(function (x) { return x.a === b.team; })[0];
+      var msg = ["🏏 SIX! " + b.n + " " + b.r + " (" + b.b + ")", (t ? t.a + " " + shortScore(t.score) : m.leagueName || "")];
+      var key = m.id + "|six|" + k + "|" + b.s; if (seenEvt[key]) return; seenEvt[key] = 1;
+      alertInfo = { id: m.id, sport: m.sport, at: Date.now() };
+      showAlert(msg[0], msg[1]);
+    });
+  }
   // Hands the alert settings to the background watcher that draws banners over other apps.
   function pushAlertConfig() {
     if (!NATIVE || !TV.setAlertConfig) return;
-    TV.setAlertConfig(JSON.stringify({ mode: scoresOn() ? (PREFS.alerts === "all" && PREFS.crTeams === "india" ? "india" : PREFS.alerts) : "off", overlay: !!PREFS.alertsOver, opts: scoreOpts() }));
+    TV.setAlertConfig(JSON.stringify({ mode: scoresOn() ? (PREFS.alerts === "all" && PREFS.crTeams === "india" ? "india" : PREFS.alerts) : "off", overlay: !!PREFS.alertsOver, opts: scoreOpts(), secs: +PREFS.alertSecs || 10, sixes: !!PREFS.alertSixes }));
   }
   function showAlert(a, b) {
     var el = $("alert"); if (!el) return;
     el.innerHTML = esc(a) + (b ? "<small>" + esc(b) + "</small>" : ""); el.className = "show";
-    clearTimeout(el.__t); el.__t = setTimeout(function () { el.className = ""; }, 6000);
+    clearTimeout(el.__t); el.__t = setTimeout(function () { el.className = ""; }, (+PREFS.alertSecs || 10) * 1000);
     if (ambOn) drawAmb();
   }
 

@@ -36,7 +36,11 @@ import java.util.regex.Pattern;
  */
 final class ScoreWatcher {
     static final String PREFS = "score_alerts";
-    private static final long LIVE_MS = 30_000, IDLE_MS = 10 * 60_000, SHOW_MS = 5_000;
+    private static final long LIVE_MS = 30_000, IDLE_MS = 10 * 60_000;
+    private volatile long showMs = 10_000;
+    /** Per live cricket match: sixes per batter ("innings|name"), from the match summary. */
+    private final java.util.HashMap<String, java.util.HashMap<String, Integer>> sixes = new java.util.HashMap<>();
+    private int lastLiveCount = -1;
     private static final Pattern WK = Pattern.compile("(\\d+)/(\\d+)");
     private static final Pattern ALL_OUT = Pattern.compile("^\\s*\\d+\\s*($|\\()");
 
@@ -79,9 +83,12 @@ final class ScoreWatcher {
         if (!on || !screenOn || HomeActivity.visible) {
             // TV Home itself is showing (or alerts are off): forget the baseline, so nothing old fires later.
             last.clear();
+            sixes.clear();
             ui.postDelayed(tick, LIVE_MS);
             return;
         }
+        showMs = Math.max(3, Math.min(60, p.getInt("secs", 10))) * 1000L;
+        final boolean wantSixes = p.getBoolean("sixes", true);
         final String opts = p.getString("opts", "{\"intl\":true,\"soccer\":[\"eng.1\",\"esp.1\",\"uefa.champions\"]}");
         HomeActivity.pool.execute(() -> {
             long next = IDLE_MS;
@@ -99,6 +106,21 @@ final class ScoreWatcher {
                         last.put(m.optString("id"), m);
                     }
                     if (live) next = LIVE_MS;
+                    // Sixes aren't in the scoreboard feed: read the batters' sixes from each followed live match.
+                    int liveCricket = 0;
+                    for (int i = 0; ms != null && i < ms.length(); i++) {
+                        JSONObject m = ms.getJSONObject(i);
+                        if (!"cricket".equals(m.optString("sport")) || !"in".equals(m.optString("state"))) continue;
+                        if ("india".equals(mode) && !"india".equals(m.optString("tag"))) continue;
+                        liveCricket++;
+                        if (!wantSixes || msg[0] != null) continue;
+                        String six = sixDiff(m);
+                        if (six != null) msg[0] = new StringBuilder(six);
+                    }
+                    if (liveCricket != lastLiveCount) {
+                        lastLiveCount = liveCricket;
+                        Diag.log("alert", "watching " + liveCricket + " live cricket match" + (liveCricket == 1 ? "" : "es") + " for alerts");
+                    }
                     if (msg[0] != null) {
                         final String text = msg[0].toString();
                         ui.post(() -> showBanner(text));
@@ -110,6 +132,43 @@ final class ScoreWatcher {
             final long n = next;
             ui.postDelayed(tick, n);
         });
+    }
+
+    /** A six since the last check in this match, or null. The first check only records the baseline. */
+    private String sixDiff(JSONObject m) {
+        try {
+            JSONObject d = new JSONObject(Scores.detail("cricket", m.optString("league"), m.optString("id")));
+            JSONArray bat = d.optJSONArray("bat");
+            if (!d.optBoolean("ok") || bat == null) return null;
+            java.util.HashMap<String, Integer> now = new java.util.HashMap<>();
+            String msg = null;
+            java.util.HashMap<String, Integer> before = sixes.get(m.optString("id"));
+            for (int i = 0; i < bat.length(); i++) {
+                JSONObject b = bat.getJSONObject(i);
+                String k = b.optInt("period") + "|" + b.optString("n");
+                int s = b.optInt("s");
+                now.put(k, s);
+                Integer was = before == null ? null : before.get(k);
+                if (was != null && s > was) msg = "\uD83C\uDFCF SIX! " + b.optString("n") + " " + b.optInt("r") + " (" + b.optInt("b") + ")" + teamScore(m, b.optString("team"));
+            }
+            sixes.put(m.optString("id"), now);
+            if (msg == null) return null;
+            String key = m.optString("id") + "|" + msg;
+            return seen.add(key) ? msg : null;
+        } catch (Exception e) {
+            Diag.log("feed", "six check: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private static String teamScore(JSONObject m, String abbr) {
+        JSONArray t = m.optJSONArray("teams");
+        for (int i = 0; t != null && i < t.length(); i++) {
+            JSONObject x = t.optJSONObject(i);
+            if (x != null && abbr.equals(x.optString("a")))
+                return "   " + abbr + " " + x.optString("score").replaceAll("\\s*\\(.*?ov\\)", "").trim();
+        }
+        return "";
     }
 
     static int wickets(String score) {
@@ -196,7 +255,7 @@ final class ScoreWatcher {
             banner = v;
             v.animate().alpha(1f).setDuration(300).start();
             ui.removeCallbacks(hide);
-            ui.postDelayed(hide, SHOW_MS);
+            ui.postDelayed(hide, showMs);
             Diag.log("alert", "over other app: " + text);
         } catch (Exception e) {
             Diag.log("alert", "overlay failed: " + e.getClass().getSimpleName());
