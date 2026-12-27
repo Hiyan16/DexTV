@@ -43,11 +43,16 @@ final class Voice {
             o.put("global", globalSearchIntent("x").resolveActivity(pm) != null
                     || katnissIntent("x").resolveActivity(pm) != null
                     || assistIntent().resolveActivity(pm) != null);
-            o.put("youtube", youtubeIntent("x").resolveActivity(pm) != null);
-            o.put("netflix", netflixIntent("x").resolveActivity(pm) != null);
+        } catch (Exception e) { Diag.log("search", "capability check: " + e.getClass().getSimpleName()); }
+        // v1.27: rows are offered when the app is installed. Resolving a search intent said "no" on the TCL TV
+        // even though YouTube and Netflix are there, which hid both rows.
+        try {
+            PackageManager pm = a.getPackageManager();
             o.put("smarttube", installed(pm, SMARTTUBE) != null);
+            o.put("youtube", installed(pm, new String[]{YT_TV, "com.google.android.youtube"}) != null || o.optBoolean("smarttube"));
+            o.put("netflix", installed(pm, new String[]{"com.netflix.ninja"}) != null);
             o.put("nuvio", installed(pm, TitleSearch.NUVIO) != null);
-        } catch (Exception ignored) { }
+        } catch (Exception e) { Diag.log("search", "app check: " + e.getClass().getSimpleName()); }
         return o.toString();
     }
 
@@ -276,6 +281,12 @@ final class Voice {
     }
 
     boolean searchYouTube(String q) {
+        // YouTube for TV opens search links; then its search action; then whatever handles the link.
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
+                    .setPackage(YT_TV).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException ignored) { }
         try {
             a.startActivity(youtubeIntent(q));
             return true;

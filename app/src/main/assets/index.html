@@ -702,7 +702,7 @@
     { k: "bDuty", g: "Panels", t: "Gold & silver: India import duty", o: [[15, "15% (since May 2026)"], [6, "6%"], [0, "None (world price)"]] },
     { k: "bGst", g: "Panels", t: "Gold & silver: add 3% GST", o: [[false, "No (like MCX)"], [true, "Yes (like jewellers)"]] },
     { k: "openWith", g: "Search", t: "Open movies and shows in", o: [["app", "Streaming app"], ["nuvio", "Nuvio"]] },
-    { k: "ytApp", g: "Search", t: "YouTube search opens in", o: [["youtube", "YouTube"], ["smarttube", "SmartTube"]] },
+    { k: "ytApp2", g: "Search", t: "YouTube search opens in", o: [["smarttube", "SmartTube if installed"], ["youtube", "YouTube"]] },
     { k: "scores", g: "Scores", t: "Score board", o: [["medium", "Medium"], ["large", "Large"], ["small", "Small"], ["off", "Off"]] },
     { k: "scCricket", g: "Scores", t: "Cricket: international matches", o: [[true, "On"], [false, "Off"]] },
     { k: "crTeams", g: "Scores", t: "Cricket teams", o: [["india", "India only"], ["all", "All teams"]] },
@@ -792,7 +792,7 @@
     PREFS[d.k] = d.o[i][0]; save("prefs", PREFS);
     applyPrefs(); if (d.k === "cols") buildApps();
     if ((d.k === "bDuty" || d.k === "bGst") && lastQ) { renderQuotes(lastQ); renderStrip(); }
-    if ((d.k === "openWith" && PREFS.openWith === "nuvio" && !searchCaps().nuvio) || (d.k === "ytApp" && PREFS.ytApp === "smarttube" && !searchCaps().smarttube))
+    if ((d.k === "openWith" && PREFS.openWith === "nuvio" && !searchCaps().nuvio) || (d.k === "ytApp2" && PREFS.ytApp2 === "smarttube" && !searchCaps().smarttube))
       toast((d.k === "openWith" ? "Nuvio" : "SmartTube") + " isn't installed, so TV Home keeps using " + (d.k === "openWith" ? "the streaming apps." : "YouTube."));
     if (d.k === "city") { save("lastWxAt", 0); refreshWeather(); }
     if (d.k === "phone" && NATIVE && TV.setPhonePage) TV.setPhonePage(!!PREFS.phone);
@@ -2006,10 +2006,11 @@
   var srch = { q: "", sel: 0, items: [], caps: null, voice: "" };
   function searchCaps() {
     if (srch.caps) return srch.caps;
-    try { srch.caps = NATIVE ? JSON.parse(TV.searchCapabilities()) : { voice: true, global: true, youtube: true, nuvio: true, smarttube: true }; } catch (e) { srch.caps = { voice: true, global: true, youtube: false }; }
+    try { srch.caps = NATIVE ? JSON.parse(TV.searchCapabilities()) : { voice: true, global: true, youtube: true, nuvio: true, smarttube: true }; } catch (e) { srch.caps = { voice: false, global: false, youtube: true, netflix: true }; report("search caps", e); }
     return srch.caps;
   }
   function openSearch() {
+    srch.caps = null; // apps may have been installed since the last search
     mode = "search"; srch.q = ""; srch.sel = 0; srch.voice = ""; srch.titles = []; srch.tq = ""; srch.tstate = ""; srch.open = -1; searchCaps();
     var sh = $("msheet");
     sh.innerHTML = '<div class="sh">Search</div><div class="ss">Movies, shows and apps · Back closes</div>' +
@@ -2045,7 +2046,7 @@
     drawResults();
   };
   function useNuvio() { return PREFS.openWith === "nuvio" && !!(srch.caps && srch.caps.nuvio); }
-  function useSmartTube() { return PREFS.ytApp === "smarttube" && !!(srch.caps && srch.caps.smarttube); }
+  function useSmartTube() { return PREFS.ytApp2 !== "youtube" && !!(srch.caps && srch.caps.smarttube); }
   function offerText(o) { return o.name.replace(/^Amazon Prime Video$/, "Prime Video") + (o.kind ? " (" + o.kind + ")" : ""); }
   function searchMatches(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
@@ -2064,7 +2065,13 @@
     // An app name typed exactly ("netflix") puts the app first; otherwise movies and shows lead.
     var exactApp = appHits.length && appHits[0].label.toLowerCase() === q.toLowerCase();
     if (exactApp) items.push({ t: "app", a: appHits.shift() });
+    // YouTube / Netflix search rows sit after the first three titles, so they're always within reach.
+    var webRows = [];
+    if (q && srch.caps.youtube) webRows.push({ t: "yt" });
+    if (q && srch.caps.netflix) webRows.push({ t: "nf" });
+    if (!srch.titles.length || srch.titles.length < 3) webRows.forEach(function (w) { items.push(w); });
     srch.titles.forEach(function (x, i) {
+      if (i === 3) webRows.forEach(function (w) { items.push(w); });
       items.push({ t: "title", ti: i, x: x });
       if (srch.open === i) {
         x.offers.forEach(function (o, j) { items.push({ t: "offer", ti: i, oi: j, o: o }); });
@@ -2072,8 +2079,6 @@
       }
     });
     appHits.forEach(function (a) { items.push({ t: "app", a: a }); });
-    if (q && srch.caps.netflix) items.push({ t: "nf" });
-    if (q && srch.caps.youtube) items.push({ t: "yt" });
     srch.items = items; srch.sel = Math.min(srch.sel, items.length - 1);
     var h = [];
     items.forEach(function (it, i) {
